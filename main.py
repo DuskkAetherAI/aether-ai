@@ -16,7 +16,6 @@ SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 LLM_API_URL = os.getenv("LLM_API_URL", "").rstrip("/")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "")
-ALLOWED_USER_EMAIL = os.getenv("ALLOWED_USER_EMAIL", "").strip().lower()
 
 app = FastAPI(title="AETHER AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -85,13 +84,8 @@ async def authenticated_user(authorization: str | None) -> tuple[str, str]:
     if response.status_code != 200:
         raise HTTPException(status_code=401, detail="Your session is invalid or expired. Please sign in again.")
     user = response.json()
-    email = str(user.get("email", "")).strip().lower()
-    if not ALLOWED_USER_EMAIL:
-        raise HTTPException(status_code=503, detail="The private account allowlist has not been configured.")
-    if email != ALLOWED_USER_EMAIL:
-        raise HTTPException(status_code=403, detail="This account is not authorized for this private assistant.")
-    if not user.get("email_confirmed_at"):
-        raise HTTPException(status_code=403, detail="Confirm your email address before using this assistant.")
+    if user.get("is_anonymous") is not True:
+        raise HTTPException(status_code=403, detail="AETHER requires an anonymous browser session.")
     return str(user["id"]), token
 
 
