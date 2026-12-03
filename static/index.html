@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#10151b" />
+  <title>AETHER AI</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-mark">A</div>
+      <p class="eyebrow">PRIVATE ASSISTANT</p>
+      <h1>AETHER<span> AI</span></h1>
+      <p class="muted">A quiet place to think, ask, and create.</p>
+      <form id="auth-form">
+        <label>Email<input id="email" type="email" autocomplete="email" required /></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required /></label>
+        <div class="auth-actions"><button class="primary" type="submit" id="signin">Sign in</button><button class="secondary" type="button" id="signup">Create account</button></div>
+      </form>
+      <p id="auth-status" class="status" aria-live="polite"></p>
+      <p class="tiny muted">Private account access. Use a strong, unique password.</p>
+    </div>
+  </div>
+
+  <div id="app" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand-row"><div class="brand-mark small">A</div><div><strong>AETHER</strong><span>PRIVATE AI</span></div></div>
+      <button id="new-chat" class="new-chat">＋ New conversation</button>
+      <div class="side-label">RECENT</div>
+      <nav id="conversation-list" class="conversation-list"></nav>
+      <div class="sidebar-bottom">
+        <button class="nav-button active" data-panel="chat">◈ <span>Chat</span></button>
+        <button class="nav-button" data-panel="personality">✳ <span>Personality Studio</span></button>
+        <button class="nav-button" data-panel="memory">⌁ <span>Memory</span></button>
+        <div class="account-row"><div class="avatar">H</div><div class="account-copy"><strong id="account-email">Account</strong><span>Private workspace</span></div><button id="signout" class="icon-button" title="Sign out">↗</button></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div><span class="eyebrow">PERSONAL WORKSPACE</span><h2 id="panel-title">Conversation</h2></div><div class="topbar-right"><span class="secure-pill"><i></i> PRIVATE SESSION</span><button class="mobile-menu" id="mobile-menu">☰</button></div></header>
+
+      <section id="chat-panel" class="panel chat-layout">
+        <div id="messages" class="messages"><div class="welcome"><div class="welcome-orb">A</div><p class="eyebrow">AETHER AI</p><h1>What would you like<br/>to explore today?</h1><p class="muted">Ask a question, work through an idea, or start something new.</p><div class="suggestions"><button data-prompt="Help me organize an idea I have.">Organize an idea <span>↗</span></button><button data-prompt="Explain a difficult topic clearly, step by step.">Learn something <span>↗</span></button><button data-prompt="Help me plan a project from the beginning.">Plan a project <span>↗</span></button></div></div></div>
+        <form id="chat-form" class="composer"><textarea id="message-input" rows="1" maxlength="12000" placeholder="Message AETHER…" required></textarea><div class="composer-bottom"><span>Enter to send · Shift + Enter for a new line</span><button class="send-button" type="submit" aria-label="Send">↑</button></div></form>
+      </section>
+
+      <section id="personality-panel" class="panel settings-panel hidden">
+        <div class="panel-intro"><p class="eyebrow">PERSONALITY STUDIO</p><h1>Shape how AETHER responds.</h1><p class="muted">These preferences guide the assistant's style without overriding safety or accuracy.</p></div>
+        <form id="personality-form" class="settings-grid">
+          <label class="setting-card">Tone <span>Overall conversational feel</span><select name="tone"><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="calm">Calm</option><option value="direct">Direct</option><option value="curious">Curious</option></select></label>
+          <label class="setting-card">Verbosity <span>How much detail to include</span><select name="verbosity"><option value="concise">Concise</option><option value="balanced">Balanced</option><option value="detailed">Detailed</option></select></label>
+          <label class="setting-card">Formality <span>Language and phrasing</span><select name="formality"><option value="casual">Casual</option><option value="balanced">Balanced</option><option value="formal">Formal</option></select></label>
+          <label class="setting-card">Humor <span>How often to use humor</span><select name="humor"><option value="none">None</option><option value="light">Light</option><option value="playful">Playful</option></select></label>
+          <label class="setting-card wide">Creativity <span>Balance predictable answers with exploratory ideas</span><input name="creativity" type="range" min="0" max="1" step="0.05"/><output id="creativity-value">0.50</output></label>
+          <label class="setting-card wide">Custom instructions <span>Additional preferences for your assistant</span><textarea name="custom_instructions" rows="4" maxlength="4000" placeholder="For example: prefer practical examples and explain technical terms…"></textarea></label>
+          <div class="save-row"><span id="personality-status" class="status"></span><button class="primary" type="submit">Save preferences</button></div>
+        </form>
+      </section>
+
+      <section id="memory-panel" class="panel settings-panel hidden">
+        <div class="panel-intro"><p class="eyebrow">MEMORY CONTROLS</p><h1>Keep only what matters.</h1><p class="muted">AETHER uses saved memories as context. Nothing is added automatically in this starter version; you decide what to save and can delete it at any time.</p></div>
+        <form id="memory-form" class="memory-form"><input name="category" maxlength="80" placeholder="Category (e.g. preferences)"/><textarea name="content" maxlength="5000" placeholder="A detail you want AETHER to remember…" required></textarea><button class="primary" type="submit">Save memory</button></form>
+        <div id="memory-list" class="memory-list"></div>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
