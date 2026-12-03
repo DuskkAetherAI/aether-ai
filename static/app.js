@@ -1,0 +1,196 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.0';
+
+const $ = (id) => document.getElementById(id);
+let supabase;
+let activeConversation = null;
+let activePanel = 'chat';
+let conversations = [];
+
+async function init() {
+  const configResponse = await fetch('/api/config');
+  if (!configResponse.ok) throw new Error('The app is not configured yet.');
+  const config = await configResponse.json();
+  supabase = createClient(config.supabase_url, config.supabase_publishable_key);
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) await enterApp(session.user);
+  wireEvents();
+  supabase.auth.onAuthStateChange(async (_event, sessionNow) => {
+    if (sessionNow?.user) await enterApp(sessionNow.user);
+    else showAuth();
+  });
+}
+
+function showAuth(message = '') {
+  $('auth-screen').classList.remove('hidden');
+  $('app').classList.add('hidden');
+  $('auth-status').textContent = message;
+}
+
+async function enterApp(user) {
+  $('auth-screen').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  $('account-email').textContent = user.email || 'Private account';
+  await loadConversations();
+  await loadPersonality();
+}
+
+async function api(path, options = {}) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const headers = { ...(options.headers || {}) };
+  if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+  if (options.body) headers['Content-Type'] = 'application/json';
+  const response = await fetch(path, { ...options, headers });
+  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || 'Request failed.');
+  return data;
+}
+
+function wireEvents() {
+  $('auth-form').addEventListener('submit', async (event) => {
+    event.preventDefault(); $('auth-status').textContent = 'Signing in…';
+    const { error } = await supabase.auth.signInWithPassword({ email: $('email').value, password: $('password').value });
+    $('auth-status').textContent = error ? error.message : 'Signed in.';
+  });
+  $('signup').addEventListener('click', async () => {
+    $('auth-status').textContent = 'Creating account…';
+    const { data, error } = await supabase.auth.signUp({ email: $('email').value, password: $('password').value });
+    $('auth-status').textContent = error ? error.message : (data.session ? 'Account created.' : 'Check your email to confirm your account.');
+  });
+  $('signout').addEventListener('click', () => supabase.auth.signOut());
+  $('new-chat').addEventListener('click', createConversation);
+  $('chat-form').addEventListener('submit', sendMessage);
+  $('message-input').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); $('chat-form').requestSubmit(); }
+  });
+  document.querySelectorAll('.nav-button').forEach(button => button.addEventListener('click', () => switchPanel(button.dataset.panel)));
+  document.querySelectorAll('.suggestions button').forEach(button => button.addEventListener('click', () => { $('message-input').value = button.dataset.prompt; $('message-input').focus(); }));
+  $('personality-form').addEventListener('submit', savePersonality);
+  $('personality-form').elements.creativity.addEventListener('input', (event) => $('creativity-value').textContent = Number(event.target.value).toFixed(2));
+  $('memory-form').addEventListener('submit', saveMemory);
+  $('mobile-menu').addEventListener('click', () => document.querySelector('.sidebar').classList.toggle('open'));
+}
+
+async function loadConversations() {
+  conversations = await api('/api/conversations');
+  const list = $('conversation-list'); list.replaceChildren();
+  conversations.forEach(conversation => {
+    const button = document.createElement('button');
+    button.className = `conversation-item ${activeConversation === conversation.id ? 'selected' : ''}`;
+    button.textContent = conversation.title;
+    button.addEventListener('click', () => openConversation(conversation.id));
+    list.append(button);
+  });
+  if (!activeConversation && conversations.length) await openConversation(conversations[0].id);
+}
+
+async function createConversation() {
+  try {
+    const conversation = await api('/api/conversations', { method: 'POST', body: JSON.stringify({ title: 'New conversation' }) });
+    activeConversation = conversation.id;
+    await loadConversations();
+    $('messages').replaceChildren();
+    $('messages').append(createWelcome());
+    switchPanel('chat');
+  } catch (error) { toast(error.message); }
+}
+
+function createWelcome() {
+  const div = document.createElement('div'); div.className = 'welcome';
+  div.innerHTML = '<div class="welcome-orb">A</div><p class="eyebrow">AETHER AI</p><h1>What would you like<br/>to explore today?</h1><p class="muted">Ask a question, work through an idea, or start something new.</p>';
+  return div;
+}
+
+async function openConversation(id) {
+  activeConversation = id;
+  const messages = await api(`/api/conversations/${id}/messages`);
+  $('messages').replaceChildren();
+  if (!messages.length) $('messages').append(createWelcome());
+  messages.forEach(renderMessage);
+  $('messages').scrollTop = $('messages').scrollHeight;
+  await loadConversationsListOnly();
+  switchPanel('chat');
+}
+
+async function loadConversationsListOnly() {
+  conversations = await api('/api/conversations');
+  const list = $('conversation-list'); list.replaceChildren();
+  conversations.forEach(conversation => {
+    const button = document.createElement('button'); button.className = `conversation-item ${activeConversation === conversation.id ? 'selected' : ''}`;
+    button.textContent = conversation.title; button.addEventListener('click', () => openConversation(conversation.id)); list.append(button);
+  });
+}
+
+function renderMessage(message) {
+  const row = document.createElement('article'); row.className = `message ${message.role}`;
+  const avatar = document.createElement('div'); avatar.className = 'message-avatar'; avatar.textContent = message.role === 'assistant' ? 'A' : 'H';
+  const body = document.createElement('div'); body.className = 'message-content';
+  const label = document.createElement('div'); label.className = 'message-label'; label.textContent = message.role === 'assistant' ? 'AETHER' : 'YOU';
+  const text = document.createElement('div'); text.textContent = message.content;
+  body.append(label, text); row.append(avatar, body); $('messages').append(row);
+}
+
+async function sendMessage(event) {
+  event.preventDefault(); const input = $('message-input'); const message = input.value.trim(); if (!message) return;
+  try {
+    if (!activeConversation) {
+      const conversation = await api('/api/conversations', { method: 'POST', body: JSON.stringify({ title: message.slice(0, 54) }) });
+      activeConversation = conversation.id;
+    }
+    $('messages').querySelector('.welcome')?.remove();
+    renderMessage({ role: 'user', content: message }); input.value = '';
+    const pending = document.createElement('div'); pending.className = 'message assistant'; pending.id = 'pending'; pending.innerHTML = '<div class="message-avatar">A</div><div class="message-content"><div class="message-label">AETHER</div><div class="muted">Thinking…</div></div>';
+    $('messages').append(pending); $('messages').scrollTop = $('messages').scrollHeight;
+    const result = await api('/api/chat', { method: 'POST', body: JSON.stringify({ conversation_id: activeConversation, message }) });
+    $('pending').remove(); renderMessage({ role: 'assistant', content: result.answer });
+    await loadConversationsListOnly(); $('messages').scrollTop = $('messages').scrollHeight;
+  } catch (error) { $('pending')?.remove(); toast(error.message); }
+}
+
+function switchPanel(name) {
+  activePanel = name;
+  ['chat', 'personality', 'memory'].forEach(panel => $(`${panel}-panel`).classList.toggle('hidden', panel !== name));
+  document.querySelectorAll('.nav-button').forEach(button => button.classList.toggle('active', button.dataset.panel === name));
+  $('panel-title').textContent = name === 'chat' ? 'Conversation' : name === 'personality' ? 'Personality Studio' : 'Memory';
+  if (name === 'memory') loadMemories();
+  document.querySelector('.sidebar').classList.remove('open');
+}
+
+async function loadPersonality() {
+  try {
+    const settings = await api('/api/personality'); const form = $('personality-form');
+    Object.entries(settings).forEach(([key, value]) => { if (form.elements[key]) form.elements[key].value = value; });
+    $('creativity-value').textContent = Number(settings.creativity ?? .5).toFixed(2);
+  } catch (error) { $('personality-status').textContent = error.message; }
+}
+
+async function savePersonality(event) {
+  event.preventDefault(); const form = $('personality-form'); const values = Object.fromEntries(new FormData(form).entries());
+  values.creativity = Number(values.creativity);
+  try { await api('/api/personality', { method: 'PUT', body: JSON.stringify({ settings: values }) }); $('personality-status').textContent = 'Preferences saved.'; toast('Personality updated.'); }
+  catch (error) { $('personality-status').textContent = error.message; }
+}
+
+async function loadMemories() {
+  try {
+    const memories = await api('/api/memories'); const list = $('memory-list'); list.replaceChildren();
+    if (!memories.length) { const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = 'No saved memories yet.'; list.append(empty); return; }
+    memories.forEach(memory => {
+      const item = document.createElement('article'); item.className = 'memory-item';
+      const content = document.createElement('div'); const category = document.createElement('strong'); category.textContent = memory.category;
+      const text = document.createElement('p'); text.textContent = memory.content; content.append(category, text);
+      const remove = document.createElement('button'); remove.textContent = 'Delete'; remove.addEventListener('click', async () => { try { await api(`/api/memories/${memory.id}`, { method: 'DELETE' }); await loadMemories(); toast('Memory deleted.'); } catch (error) { toast(error.message); } });
+      item.append(content, remove); list.append(item);
+    });
+  } catch (error) { toast(error.message); }
+}
+
+async function saveMemory(event) {
+  event.preventDefault(); const form = event.currentTarget; const data = Object.fromEntries(new FormData(form).entries());
+  try { await api('/api/memories', { method: 'POST', body: JSON.stringify({ category: data.category || 'general', content: data.content }) }); form.reset(); await loadMemories(); toast('Memory saved.'); }
+  catch (error) { toast(error.message); }
+}
+
+let toastTimer;
+function toast(message) { const node = $('toast'); node.textContent = message; node.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('show'), 3000); }
+
+init().catch(error => showAuth(error.message));
