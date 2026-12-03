@@ -10,26 +10,19 @@ async function init() {
   const configResponse = await fetch('/api/config');
   if (!configResponse.ok) throw new Error('The app is not configured yet.');
   const config = await configResponse.json();
-  supabase = createClient(config.supabase_url, config.supabase_publishable_key);
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session) await enterApp(session.user);
-  wireEvents();
-  supabase.auth.onAuthStateChange(async (_event, sessionNow) => {
-    if (sessionNow?.user) await enterApp(sessionNow.user);
-    else showAuth();
+  supabase = createClient(config.supabase_url, config.supabase_publishable_key, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
-}
 
-function showAuth(message = '') {
-  $('auth-screen').classList.remove('hidden');
-  $('app').classList.add('hidden');
-  $('auth-status').textContent = message;
-}
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user?.is_anonymous) {
+    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signInAnonymously();
+    if (error) throw new Error(error.message);
+  }
 
-async function enterApp(user) {
-  $('auth-screen').classList.add('hidden');
   $('app').classList.remove('hidden');
-  $('account-email').textContent = user.email || 'Private account';
+  wireEvents();
   await loadConversations();
   await loadPersonality();
 }
@@ -46,17 +39,7 @@ async function api(path, options = {}) {
 }
 
 function wireEvents() {
-  $('auth-form').addEventListener('submit', async (event) => {
-    event.preventDefault(); $('auth-status').textContent = 'Signing in…';
-    const { error } = await supabase.auth.signInWithPassword({ email: $('email').value, password: $('password').value });
-    $('auth-status').textContent = error ? error.message : 'Signed in.';
-  });
-  $('signup').addEventListener('click', async () => {
-    $('auth-status').textContent = 'Creating account…';
-    const { data, error } = await supabase.auth.signUp({ email: $('email').value, password: $('password').value });
-    $('auth-status').textContent = error ? error.message : (data.session ? 'Account created.' : 'Check your email to confirm your account.');
-  });
-  $('signout').addEventListener('click', () => supabase.auth.signOut());
+
   $('new-chat').addEventListener('click', createConversation);
   $('chat-form').addEventListener('submit', sendMessage);
   $('message-input').addEventListener('keydown', (event) => {
@@ -193,4 +176,4 @@ async function saveMemory(event) {
 let toastTimer;
 function toast(message) { const node = $('toast'); node.textContent = message; node.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('show'), 3000); }
 
-init().catch(error => showAuth(error.message));
+init().catch(error => { $('app').classList.remove('hidden'); toast(error.message); });
