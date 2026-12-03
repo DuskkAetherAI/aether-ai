@@ -8,23 +8,7 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div id="auth-screen" class="auth-screen">
-    <div class="auth-card">
-      <div class="brand-mark">A</div>
-      <p class="eyebrow">PRIVATE ASSISTANT</p>
-      <h1>AETHER<span> AI</span></h1>
-      <p class="muted">A quiet place to think, ask, and create.</p>
-      <form id="auth-form">
-        <label>Email<input id="email" type="email" autocomplete="email" required /></label>
-        <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required /></label>
-        <div class="auth-actions"><button class="primary" type="submit" id="signin">Sign in</button><button class="secondary" type="button" id="signup">Create account</button></div>
-      </form>
-      <p id="auth-status" class="status" aria-live="polite"></p>
-      <p class="tiny muted">Private account access. Use a strong, unique password.</p>
-    </div>
-  </div>
-
-  <div id="app" class="app hidden">
+  <div id="app" class="app">
     <aside class="sidebar">
       <div class="brand-row"><div class="brand-mark small">A</div><div><strong>AETHER</strong><span>PRIVATE AI</span></div></div>
       <button id="new-chat" class="new-chat">＋ New conversation</button>
@@ -34,7 +18,7 @@
         <button class="nav-button active" data-panel="chat">◈ <span>Chat</span></button>
         <button class="nav-button" data-panel="personality">✳ <span>Personality Studio</span></button>
         <button class="nav-button" data-panel="memory">⌁ <span>Memory</span></button>
-        <div class="account-row"><div class="avatar">H</div><div class="account-copy"><strong id="account-email">Account</strong><span>Private workspace</span></div><button id="signout" class="icon-button" title="Sign out">↗</button></div>
+        <div class="account-row"><div class="avatar">A</div><div class="account-copy"><strong>Guest session</strong><span>Saved in this browser</span></div></div>
       </div>
     </aside>
 
