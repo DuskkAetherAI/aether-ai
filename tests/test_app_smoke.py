@@ -1,6 +1,6 @@
 import base64
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import main
 
@@ -54,6 +54,18 @@ class ImageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["data_url"].startswith("data:image/jpeg;base64,"))
         self.assertEqual(FakeAsyncClient.last_request["json"]["steps"], 8)
         self.assertIn("/ai/run/", FakeAsyncClient.last_request["url"])
+
+
+    async def test_image_route_reports_unconfigured_providers_as_503(self):
+        with (
+            patch.object(main, "authenticated_user", new=AsyncMock(return_value=("user-id", "token"))),
+            patch.object(main, "CLOUDFLARE_ACCOUNT_ID", ""),
+            patch.object(main, "CLOUDFLARE_API_TOKEN", ""),
+            patch.object(main, "AI_HORDE_API_KEY", ""),
+        ):
+            with self.assertRaises(main.HTTPException) as raised:
+                await main.generate_image(main.ImageGenerateRequest(prompt="A test image"), "Bearer token")
+        self.assertEqual(raised.exception.status_code, 503)
 
     async def test_horde_adapter_requires_a_configured_key(self):
         with patch.object(main, "AI_HORDE_API_KEY", ""):
