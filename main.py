@@ -17,21 +17,21 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 LLM_API_URL = os.getenv("GROQ_API_URL", os.getenv("LLM_API_URL", "")).rstrip("/")
 LLM_API_KEY = os.getenv("GROQ_API_KEY", os.getenv("LLM_API_KEY", ""))
-LLM_MODEL = os.getenv("GROQ_MODEL", os.getenv("LLM_MODEL", ""))
+LLM_MODEL = os.getenv("GROQ_MODEL") or os.getenv("LLM_MODEL") or "openai/gpt-oss-20b"
 IMAGE_API_URL = os.getenv("IMAGE_API_URL", "https://api.openai.com/v1").rstrip("/")
 IMAGE_API_KEY = os.getenv("IMAGE_API_KEY", "")
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2")
 CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
 CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "")
-LLM_FALLBACK1_API_URL = os.getenv(
-    "LLM_FALLBACK1_API_URL",
-    f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1" if CLOUDFLARE_ACCOUNT_ID else "",
+LLM_FALLBACK1_API_URL = (
+    os.getenv("LLM_FALLBACK1_API_URL")
+    or (f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1" if CLOUDFLARE_ACCOUNT_ID else "")
 ).rstrip("/")
 LLM_FALLBACK1_API_KEY = os.getenv("LLM_FALLBACK1_API_KEY", "") or CLOUDFLARE_API_TOKEN
-LLM_FALLBACK1_MODEL = os.getenv("LLM_FALLBACK1_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast")
+LLM_FALLBACK1_MODEL = os.getenv("LLM_FALLBACK1_MODEL") or "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 LLM_FALLBACK2_API_URL = os.getenv("LLM_FALLBACK2_API_URL", "https://openrouter.ai/api/v1").rstrip("/")
 LLM_FALLBACK2_API_KEY = os.getenv("LLM_FALLBACK2_API_KEY", "")
-LLM_FALLBACK2_MODEL = os.getenv("LLM_FALLBACK2_MODEL", "openrouter/free")
+LLM_FALLBACK2_MODEL = os.getenv("LLM_FALLBACK2_MODEL") or "openrouter/free"
 CLOUDFLARE_IMAGE_MODEL = os.getenv("CLOUDFLARE_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 AI_HORDE_API_KEY = os.getenv("AI_HORDE_API_KEY", "")
 AI_HORDE_MODEL = os.getenv("AI_HORDE_MODEL", "")
