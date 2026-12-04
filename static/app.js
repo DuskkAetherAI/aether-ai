@@ -259,4 +259,4 @@ async function saveMemory(event) {
 let toastTimer;
 function toast(message) { const node = $('toast'); node.textContent = message; node.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('show'), 3000); }
 
-init().catch(error => { $('app').classList.remove('hidden'); toast(error.message); });
+init().catch(error => { showAuth(error.message); });
