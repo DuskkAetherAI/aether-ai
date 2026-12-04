@@ -40,12 +40,6 @@ projects:
                 sync: false
               - key: LLM_FALLBACK2_MODEL
                 value: openrouter/free
-              - key: IMAGE_API_URL
-                value: https://api.openai.com/v1
-              - key: IMAGE_API_KEY
-                sync: false
-              - key: IMAGE_MODEL
-                value: gpt-image-2
               - key: CLOUDFLARE_ACCOUNT_ID
                 sync: false
               - key: CLOUDFLARE_API_TOKEN
