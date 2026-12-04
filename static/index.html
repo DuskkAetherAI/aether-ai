@@ -8,7 +8,29 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div id="app" class="app">
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-mark">A</div>
+      <p class="eyebrow">PERSONAL AI WORKSPACE</p>
+      <h1 id="auth-title">Welcome back</h1>
+      <p id="auth-hint" class="muted">Sign in to access your conversations, memories, and preferences.</p>
+      <form id="auth-form">
+        <label>Email address
+          <input id="auth-email" type="email" autocomplete="email" maxlength="320" required />
+        </label>
+        <label style="margin-top:16px">Password
+          <input id="auth-password" type="password" autocomplete="current-password" minlength="8" required />
+        </label>
+        <div class="auth-actions">
+          <button id="auth-submit" class="primary" type="submit">Sign in</button>
+          <button id="auth-mode-toggle" class="secondary" type="button">New to AETHER? Create an account</button>
+        </div>
+        <p id="auth-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+      <p class="tiny muted">Your account keeps your conversations and saved settings separate from other users.</p>
+    </div>
+  </section>
+  <div id="app" class="app hidden">
     <aside class="sidebar">
       <div class="brand-row"><div class="brand-mark small">A</div><div><strong>AETHER</strong><span>PERSONAL AI</span></div></div>
       <button id="new-chat" class="new-chat">＋ New conversation</button>
@@ -18,12 +40,12 @@
         <button class="nav-button active" data-panel="chat">◈ <span>Chat</span></button>
         <button class="nav-button" data-panel="personality">✳ <span>Personality Studio</span></button>
         <button class="nav-button" data-panel="memory">⌁ <span>Memory</span></button>
-        <div class="account-row"><div class="avatar">A</div><div class="account-copy"><strong>Guest session</strong><span>Saved in this browser</span></div></div>
+        <div class="account-row"><div id="account-avatar" class="avatar">A</div><div class="account-copy"><strong id="account-email">Account</strong><span>Signed in</span></div><button id="sign-out" class="icon-button" type="button" title="Sign out" aria-label="Sign out">↪</button></div>
       </div>
     </aside>
 
     <main class="main">
-      <header class="topbar"><div><span class="eyebrow">PERSONAL WORKSPACE</span><h2 id="panel-title">Conversation</h2></div><div class="topbar-right"><span class="secure-pill"><i></i> GUEST SESSION</span><button class="mobile-menu" id="mobile-menu">☰</button></div></header>
+      <header class="topbar"><div><span class="eyebrow">PERSONAL WORKSPACE</span><h2 id="panel-title">Conversation</h2></div><div class="topbar-right"><span class="secure-pill"><i></i> ACCOUNT SESSION</span><button class="mobile-menu" id="mobile-menu">☰</button></div></header>
 
       <section id="chat-panel" class="panel chat-layout">
         <div id="messages" class="messages"><div class="welcome"><div class="welcome-orb">A</div><p class="eyebrow">AETHER AI</p><h1>What would you like<br/>to explore today?</h1><p class="muted">Ask a question, work through an idea, or start something new.</p><div class="suggestions"><button data-prompt="Help me organize an idea I have.">Organize an idea <span>↗</span></button><button data-prompt="Explain a difficult topic clearly, step by step.">Learn something <span>↗</span></button><button data-prompt="Help me plan a project from the beginning.">Plan a project <span>↗</span></button></div></div></div>
