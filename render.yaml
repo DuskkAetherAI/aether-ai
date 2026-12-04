@@ -16,8 +16,6 @@ projects:
                 value: https://pzndkrfinynalvjuecpn.supabase.co
               - key: SUPABASE_PUBLISHABLE_KEY
                 sync: false
-              - key: ALLOWED_USER_EMAIL
-                sync: false
               - key: LLM_API_URL
                 sync: false
               - key: LLM_API_KEY
