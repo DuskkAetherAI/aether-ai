@@ -34,13 +34,17 @@
     <aside class="sidebar">
       <div class="brand-row"><div class="brand-mark small">A</div><div><strong>AETHER</strong><span>PERSONAL AI</span></div></div>
       <button id="new-chat" class="new-chat">＋ New conversation</button>
+      <button id="new-rp" class="new-chat rp-new">＋ New RP</button>
       <div class="side-label">RECENT</div>
       <nav id="conversation-list" class="conversation-list"></nav>
       <div class="sidebar-bottom">
         <button class="nav-button active" data-panel="chat">◈ <span>Chat</span></button>
+        <button class="nav-button" data-panel="roleplay">✧ <span>Creative RP</span></button>
         <button class="nav-button" data-panel="images">▧ <span>Image Studio</span></button>
         <button class="nav-button" data-panel="personality">✳ <span>Personality Studio</span></button>
+        <button class="nav-button" data-panel="roleplay-personality">✧ <span>RP Personality</span></button>
         <button class="nav-button" data-panel="memory">⌁ <span>Memory</span></button>
+        <button class="nav-button" data-panel="roleplay-memory">⌁ <span>RP Memory</span></button>
         <div class="account-row"><div id="account-avatar" class="avatar">A</div><div class="account-copy"><strong id="account-email">Account</strong><span>Signed in</span></div><button id="sign-out" class="icon-button" type="button" title="Sign out" aria-label="Sign out">↪</button></div>
       </div>
     </aside>
@@ -53,6 +57,11 @@
         <form id="chat-form" class="composer"><textarea id="message-input" rows="1" maxlength="12000" placeholder="Message AETHER…" required></textarea><div class="composer-bottom"><span>Enter to send · Shift + Enter for a new line</span><button class="send-button" type="submit" aria-label="Send">↑</button></div></form>
       </section>
 
+      <section id="roleplay-panel" class="panel chat-layout hidden">
+        <div class="rp-toolbar"><span class="secure-pill">SEPARATE CREATIVE RP WORKSPACE</span><button id="clear-rp-messages" class="secondary" type="button">Clear conversation messages</button></div>
+        <div id="rp-messages" class="messages"><div class="welcome"><div class="welcome-orb">✧</div><p class="eyebrow">CREATIVE RP</p><h1>Build a story together.</h1><p class="muted">A separate space for fictional characters, settings, and ongoing stories.</p></div></div>
+        <form id="rp-chat-form" class="composer"><textarea id="rp-message-input" rows="1" maxlength="12000" placeholder="Continue your story…" required></textarea><div class="composer-bottom"><span>Enter to send · Shift + Enter for a new line</span><button class="send-button" type="submit" aria-label="Send RP message">↑</button></div></form>
+      </section>
       <section id="images-panel" class="panel settings-panel hidden">
         <div class="panel-intro"><p class="eyebrow">IMAGE STUDIO</p><h1>Turn a prompt into an image.</h1><p class="muted">Describe what you want to create. Generated images are shown here for this session and are not saved to your conversation history. Image requests may incur charges from the configured provider.</p></div>
         <form id="image-form" class="image-form">
@@ -79,6 +88,23 @@
         </form>
       </section>
 
+      <section id="roleplay-personality-panel" class="panel settings-panel hidden">
+        <div class="panel-intro"><p class="eyebrow">CREATIVE RP PERSONALITY</p><h1>Shape your storytelling partner.</h1><p class="muted">These settings are separate from the main assistant.</p></div>
+        <form id="rp-personality-form" class="settings-grid">
+          <label class="setting-card">Tone<select name="tone"><option value="creative">Creative</option><option value="friendly">Friendly</option><option value="calm">Calm</option><option value="direct">Direct</option></select></label>
+          <label class="setting-card">Verbosity<select name="verbosity"><option value="concise">Concise</option><option value="balanced">Balanced</option><option value="detailed">Detailed</option></select></label>
+          <label class="setting-card">Formality<select name="formality"><option value="casual">Casual</option><option value="balanced">Balanced</option><option value="formal">Formal</option></select></label>
+          <label class="setting-card">Humor<select name="humor"><option value="none">None</option><option value="light">Light</option><option value="playful">Playful</option></select></label>
+          <label class="setting-card wide">Creativity<input name="creativity" type="range" min="0" max="1" step="0.05"/><output id="rp-creativity-value">0.80</output></label>
+          <label class="setting-card wide">Custom RP instructions<textarea name="custom_instructions" rows="4" maxlength="4000" placeholder="Narration style, point of view, pacing, character boundaries…"></textarea></label>
+          <div class="save-row"><span id="rp-personality-status" class="status"></span><button class="primary" type="submit">Save RP preferences</button></div>
+        </form>
+      </section>
+      <section id="roleplay-memory-panel" class="panel settings-panel hidden">
+        <div class="panel-intro"><p class="eyebrow">CREATIVE RP MEMORY</p><h1>Remember story details.</h1><p class="muted">Separate persistent memory for characters, settings, plot points, and continuity.</p></div>
+        <form id="rp-memory-form" class="memory-form"><input name="category" maxlength="80" placeholder="Category (e.g. character)"/><textarea name="content" maxlength="5000" placeholder="A story detail to remember…" required></textarea><button class="primary" type="submit">Save RP memory</button></form>
+        <div id="rp-memory-list" class="memory-list"></div>
+      </section>
       <section id="memory-panel" class="panel settings-panel hidden">
         <div class="panel-intro"><p class="eyebrow">MEMORY CONTROLS</p><h1>Keep only what matters.</h1><p class="muted">AETHER uses saved memories as context. Nothing is added automatically in this starter version; you decide what to save and can delete it at any time.</p></div>
         <form id="memory-form" class="memory-form"><input name="category" maxlength="80" placeholder="Category (e.g. preferences)"/><textarea name="content" maxlength="5000" placeholder="A detail you want AETHER to remember…" required></textarea><button class="primary" type="submit">Save memory</button></form>
