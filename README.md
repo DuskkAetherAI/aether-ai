@@ -9,7 +9,8 @@ Conversational assistant using FastAPI, Supabase email/password Auth and Postgre
 - User-editable personality settings
 - Explicitly user-managed memories (no automatic memory extraction)
 - Per-user database isolation through Supabase Row Level Security
-- LLM credentials held only in server environment variables
+- LLM and image-generation credentials held only in server environment variables
+- Authenticated Image Studio with square, landscape, and portrait output options
 
 ## Environment
 
@@ -20,6 +21,9 @@ Required server variables:
 - `LLM_API_URL` (base URL ending before `/chat/completions`)
 - `LLM_API_KEY`
 - `LLM_MODEL`
+- `IMAGE_API_URL` (defaults to `https://api.openai.com/v1`)
+- `IMAGE_API_KEY` (server-side secret for an image provider)
+- `IMAGE_MODEL` (defaults to `gpt-image-2`)
 
 Enable email/password authentication in Supabase Authentication settings. Keep email confirmation enabled for public registration, and configure the allowed redirect URL to include the Render app URL. Each user signs in with their own account; database Row Level Security isolates conversations, messages, memories, and personality settings by authenticated user ID. Anyone can reach the public Render URL, but they must authenticate to access app data. The Supabase publishable key is designed for client/server public use. Never put a Supabase secret/service-role key in browser code.
 
@@ -34,6 +38,9 @@ export SUPABASE_PUBLISHABLE_KEY="YOUR_PUBLISHABLE_KEY"
 export LLM_API_URL="YOUR_PROVIDER_BASE_URL/v1"
 export LLM_API_KEY="YOUR_PROVIDER_KEY"
 export LLM_MODEL="YOUR_MODEL_ID"
+export IMAGE_API_URL="https://api.openai.com/v1"
+export IMAGE_API_KEY="YOUR_IMAGE_PROVIDER_KEY"
+export IMAGE_MODEL="gpt-image-2"
 uvicorn main:app --reload
 ```
 
@@ -47,6 +54,6 @@ The Supabase schema is created separately in the connected project. The SQL enab
 
 ## Current limitations
 
-- No LLM provider has been selected or configured yet.
+- No LLM or image provider credentials have been configured yet; the Image Studio returns a clear setup message until its provider key is added.
 - This starter does not include streaming responses, file uploads, automatic memory extraction, or multi-factor authentication.
 - Free Render instances may sleep; free-tier quotas and provider usage limits apply.
