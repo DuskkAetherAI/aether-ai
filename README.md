@@ -54,6 +54,6 @@ The Supabase schema is created separately in the connected project. The SQL enab
 
 ## Current limitations
 
-- No LLM or image provider credentials have been configured yet; the Image Studio returns a clear setup message until its provider key is added.
+- No LLM or image provider credentials have been configured yet; the Image Studio returns a clear setup message until its provider key is added. Image generation is usage-billed by the provider and should be configured/managed by an authorized account owner.
 - This starter does not include streaming responses, file uploads, automatic memory extraction, or multi-factor authentication.
 - Free Render instances may sleep; free-tier quotas and provider usage limits apply.
