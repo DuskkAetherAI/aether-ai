@@ -31,7 +31,7 @@ CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
 CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "")
 CLOUDFLARE_IMAGE_MODEL = os.getenv("CLOUDFLARE_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 AI_HORDE_API_KEY = os.getenv("AI_HORDE_API_KEY", "")
-AI_HORDE_MODEL = os.getenv("AI_HORDE_MODEL", "stable_diffusion")
+AI_HORDE_MODEL = os.getenv("AI_HORDE_MODEL", "")
 ROLEPLAY_PERSONALITY_DEFAULT = {"tone": "creative", "verbosity": "balanced", "formality": "casual", "humor": "light", "creativity": 0.8, "custom_instructions": ""}
 
 app = FastAPI(title="AETHER AI", version="0.1.0")
@@ -408,7 +408,7 @@ async def generate_with_ai_horde(prompt: str, width: int, height: int) -> dict[s
                 "censor_nsfw": True,
                 "r2": True,
                 "shared": False,
-                "models": [AI_HORDE_MODEL] if AI_HORDE_MODEL else [],
+                 **({"models": [AI_HORDE_MODEL]} if AI_HORDE_MODEL else {}),
             },
         )
         if submit.status_code >= 400:
@@ -452,8 +452,8 @@ async def generate_image(payload: ImageGenerateRequest, authorization: str | Non
         raise HTTPException(status_code=422, detail="Enter a prompt before generating an image.")
     dimensions = {
         "1024x1024": (1024, 1024),
-        "1536x1024": (1024, 1024),
-        "1024x1536": (1024, 1024),
+        "1536x1024": (1024, 704),
+        "1024x1536": (704, 1024),
     }
     width, height = dimensions[payload.size]
     failures = []
@@ -463,12 +463,11 @@ async def generate_image(payload: ImageGenerateRequest, authorization: str | Non
             return {"images": [result], "provider": "cloudflare", "model": CLOUDFLARE_IMAGE_MODEL}
         except (httpx.TimeoutException, httpx.RequestError, RuntimeError, ValueError) as exc:
             failures.append(f"Cloudflare: {str(exc)[:180]}")
-    if AI_HORDE_API_KEY or not failures:
-        try:
-            result = await generate_with_ai_horde(prompt, width, height)
-            return {"images": [result], "provider": "ai-horde", "model": AI_HORDE_MODEL}
-        except (httpx.TimeoutException, httpx.RequestError, RuntimeError, ValueError, KeyError, TypeError) as exc:
-            failures.append(f"AI Horde: {str(exc)[:180]}")
+    try:
+        result = await generate_with_ai_horde(prompt, width, height)
+        return {"images": [result], "provider": "ai-horde", "model": AI_HORDE_MODEL or "worker-selected"}
+    except (httpx.TimeoutException, httpx.RequestError, RuntimeError, ValueError, KeyError, TypeError) as exc:
+        failures.append(f"AI Horde: {str(exc)[:180]}")
     if not failures:
         raise HTTPException(status_code=503, detail="No image provider is configured.")
     raise HTTPException(status_code=502, detail="Image providers could not complete the request. " + " ".join(failures))
