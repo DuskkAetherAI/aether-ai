@@ -127,6 +127,9 @@ function wireEvents() {
   $('new-chat').addEventListener('click', () => { activeWorkspace = 'assistant'; createConversation(); });
   $('new-rp').addEventListener('click', () => { activeWorkspace = 'roleplay'; createConversation(); });
   $('rp-chat-form').addEventListener('submit', sendMessage);
+  $('rp-message-input').addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); $('rp-chat-form').requestSubmit(); }
+  });
   $('clear-rp-messages').addEventListener('click', clearCurrentMessages);
   $('rp-personality-form').addEventListener('submit', saveRoleplayPersonality);
   $('rp-personality-form').elements.creativity.addEventListener('input', e => $('rp-creativity-value').textContent = Number(e.target.value).toFixed(2));
@@ -170,9 +173,10 @@ async function createConversation() {
     const conversation = await api('/api/conversations', { method: 'POST', body: JSON.stringify({ title: 'New conversation', workspace: activeWorkspace }) });
     activeConversation = conversation.id;
     await loadConversations();
-    $('messages').replaceChildren();
-    $('messages').append(createWelcome());
-    switchPanel('chat');
+    const target = activeWorkspace === 'roleplay' ? $('rp-messages') : $('messages');
+    target.replaceChildren();
+    target.append(createWelcome());
+    switchPanel(activeWorkspace === 'roleplay' ? 'roleplay' : 'chat');
   } catch (error) { toast(error.message); }
 }
 
