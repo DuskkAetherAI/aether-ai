@@ -452,6 +452,8 @@ async def generate_image(payload: ImageGenerateRequest, authorization: str | Non
     if not prompt:
         raise HTTPException(status_code=422, detail="Enter a prompt before generating an image.")
     failures = []
+    if not ((CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN) or AI_HORDE_API_KEY):
+        raise HTTPException(status_code=503, detail="No image provider is configured.")
     if CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN:
         try:
             image = await generate_cloudflare_image(prompt, payload.quality)
