@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import asyncio
+import base64
 from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import UUID
@@ -355,44 +357,121 @@ async def delete_roleplay_memory(memory_id: UUID, authorization: str | None = He
     return {"ok": True}
 
 
+async def generate_with_cloudflare(prompt: str, width: int, height: int) -> dict[str, str]:
+    if not (CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN):
+        raise RuntimeError("Cloudflare image provider is not configured.")
+    url = (
+        f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}"
+        f"/ai/run/{CLOUDFLARE_IMAGE_MODEL}"
+    )
+    async with httpx.AsyncClient(timeout=180) as client:
+        response = await client.post(
+            url,
+            headers={"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"},
+            json={"prompt": prompt, "width": width, "height": height},
+        )
+    if response.status_code >= 400:
+        raise RuntimeError(f"Cloudflare image provider returned HTTP {response.status_code}.")
+    content_type = response.headers.get("content-type", "")
+    if content_type.startswith("image/"):
+        encoded = base64.b64encode(response.content).decode("ascii")
+        return {"data_url": f"data:{content_type};base64,{encoded}"}
+    try:
+        result = response.json().get("result", {})
+        image_b64 = result.get("image")
+        if isinstance(image_b64, str) and image_b64:
+            return {"data_url": f"data:image/jpeg;base64,{image_b64}"}
+    except (ValueError, AttributeError):
+        pass
+    raise RuntimeError("Cloudflare returned an unsupported image response.")
+
+
+async def generate_with_ai_horde(prompt: str, width: int, height: int) -> dict[str, str]:
+    headers = {
+        "apikey": AI_HORDE_API_KEY or "0000000000",
+        "Client-Agent": "AETHER-AI:1.0:https://github.com/DuskkAetherAI/aether-ai",
+        "Content-Type": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=35) as client:
+        submit = await client.post(
+            "https://aihorde.net/api/v2/generate/async",
+            headers=headers,
+            json={
+                "prompt": prompt,
+                "params": {
+                    "width": width,
+                    "height": height,
+                    "steps": 20,
+                    "n": 1,
+                },
+                "nsfw": False,
+                "censor_nsfw": True,
+                "r2": True,
+                "shared": False,
+                "models": [AI_HORDE_MODEL] if AI_HORDE_MODEL else [],
+            },
+        )
+        if submit.status_code >= 400:
+            raise RuntimeError(f"AI Horde rejected the request with HTTP {submit.status_code}.")
+        request_id = submit.json().get("id")
+        if not isinstance(request_id, str) or not request_id:
+            raise RuntimeError("AI Horde did not return a generation ID.")
+        for _ in range(60):
+            await asyncio.sleep(3)
+            check = await client.get(
+                f"https://aihorde.net/api/v2/generate/check/{request_id}",
+                headers=headers,
+            )
+            if check.status_code >= 400:
+                raise RuntimeError(f"AI Horde status check failed with HTTP {check.status_code}.")
+            state = check.json()
+            if state.get("faulted"):
+                raise RuntimeError("AI Horde reported that image generation failed.")
+            if state.get("done"):
+                status = await client.get(
+                    f"https://aihorde.net/api/v2/generate/status/{request_id}",
+                    headers=headers,
+                )
+                if status.status_code >= 400:
+                    raise RuntimeError(f"AI Horde result retrieval failed with HTTP {status.status_code}.")
+                generations = status.json().get("generations", [])
+                if not generations or not isinstance(generations[0].get("img"), str):
+                    raise RuntimeError("AI Horde completed without returning an image URL.")
+                image_url = generations[0]["img"]
+                if not image_url.startswith("https://"):
+                    raise RuntimeError("AI Horde returned an unsupported image URL.")
+                return {"url": image_url}
+        raise RuntimeError("AI Horde generation timed out while waiting for available workers.")
+
+
 @app.post("/api/images/generate")
 async def generate_image(payload: ImageGenerateRequest, authorization: str | None = Header(default=None)):
     await authenticated_user(authorization)
-    if not IMAGE_API_KEY:
-        raise HTTPException(status_code=503, detail="Image generation is not configured on the server yet.")
     prompt = payload.prompt.strip()
     if not prompt:
         raise HTTPException(status_code=422, detail="Enter a prompt before generating an image.")
-    try:
-        async with httpx.AsyncClient(timeout=180) as client:
-            response = await client.post(
-                f"{IMAGE_API_URL}/images/generations",
-                headers={"Authorization": f"Bearer {IMAGE_API_KEY}", "Content-Type": "application/json"},
-                json={
-                    "model": IMAGE_MODEL,
-                    "prompt": prompt,
-                    "size": payload.size,
-                    "quality": payload.quality,
-                    "n": 1,
-                },
-            )
-    except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="Image generation timed out. Please try again.")
-    except httpx.RequestError:
-        raise HTTPException(status_code=503, detail="The image provider is temporarily unreachable.")
-    if response.status_code >= 400:
-        raise HTTPException(status_code=502, detail="The image provider could not complete the request. Check provider settings or prompt.")
-    try:
-        image_data = response.json()["data"][0]
-        if image_data.get("b64_json"):
-            image_result = {"data_url": f"data:image/png;base64,{image_data['b64_json']}"}
-        elif isinstance(image_data.get("url"), str) and image_data["url"].startswith("https://"):
-            image_result = {"url": image_data["url"]}
-        else:
-            raise ValueError("No supported image output")
-    except (ValueError, KeyError, IndexError, TypeError):
-        raise HTTPException(status_code=502, detail="The image provider returned an unexpected response.")
-    return {"images": [image_result], "model": IMAGE_MODEL}
+    dimensions = {
+        "1024x1024": (1024, 1024),
+        "1536x1024": (1024, 1024),
+        "1024x1536": (1024, 1024),
+    }
+    width, height = dimensions[payload.size]
+    failures = []
+    if CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN:
+        try:
+            result = await generate_with_cloudflare(prompt, width, height)
+            return {"images": [result], "provider": "cloudflare", "model": CLOUDFLARE_IMAGE_MODEL}
+        except (httpx.TimeoutException, httpx.RequestError, RuntimeError, ValueError) as exc:
+            failures.append(f"Cloudflare: {str(exc)[:180]}")
+    if AI_HORDE_API_KEY or not failures:
+        try:
+            result = await generate_with_ai_horde(prompt, width, height)
+            return {"images": [result], "provider": "ai-horde", "model": AI_HORDE_MODEL}
+        except (httpx.TimeoutException, httpx.RequestError, RuntimeError, ValueError, KeyError, TypeError) as exc:
+            failures.append(f"AI Horde: {str(exc)[:180]}")
+    if not failures:
+        raise HTTPException(status_code=503, detail="No image provider is configured.")
+    raise HTTPException(status_code=502, detail="Image providers could not complete the request. " + " ".join(failures))
 
 
 @app.get("/api/personality")
