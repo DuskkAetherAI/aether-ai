@@ -387,6 +387,8 @@ async def generate_cloudflare_image(prompt: str, quality: str) -> dict[str, str]
 
 
 async def generate_ai_horde_image(prompt: str, size: str, quality: str) -> dict[str, str]:
+    if not AI_HORDE_API_KEY:
+        raise RuntimeError("AI Horde API key is not configured.")
     width, height = {
         "1024x1024": (512, 512),
         "1536x1024": (768, 512),
@@ -394,7 +396,7 @@ async def generate_ai_horde_image(prompt: str, size: str, quality: str) -> dict[
     }[size]
     steps = {"low": 15, "medium": 25, "high": 30}[quality]
     headers = {
-        "apikey": AI_HORDE_API_KEY or "0000000000",
+        "apikey": AI_HORDE_API_KEY,
         "Client-Agent": "AETHER-AI:1.0:https://github.com/DuskkAetherAI/aether-ai",
         "Content-Type": "application/json",
     }
