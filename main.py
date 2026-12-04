@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import httpx
@@ -16,6 +16,9 @@ SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 LLM_API_URL = os.getenv("LLM_API_URL", "").rstrip("/")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "")
+IMAGE_API_URL = os.getenv("IMAGE_API_URL", "https://api.openai.com/v1").rstrip("/")
+IMAGE_API_KEY = os.getenv("IMAGE_API_KEY", "")
+IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2")
 
 app = FastAPI(title="AETHER AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -43,6 +46,12 @@ class PersonalityUpdate(BaseModel):
     settings: dict[str, Any]
 
 
+class ImageGenerateRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=4000)
+    size: Literal["1024x1024", "1536x1024", "1024x1536"] = "1024x1024"
+    quality: Literal["low", "medium", "high"] = "medium"
+
+
 class MemoryCreate(BaseModel):
     category: str = Field(default="general", max_length=80)
     content: str = Field(min_length=1, max_length=5000)
@@ -57,8 +66,13 @@ async def supabase_request(method: str, path: str, token: str, *, json: Any = No
         "Content-Type": "application/json",
         "Prefer": prefer,
     }
-    async with httpx.AsyncClient(timeout=20) as client:
-        response = await client.request(method, f"{SUPABASE_URL}{path}", headers=headers, json=json, params=params)
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.request(method, f"{SUPABASE_URL}{path}", headers=headers, json=json, params=params)
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="Supabase request timed out.")
+    except httpx.RequestError:
+        raise HTTPException(status_code=503, detail="Supabase is temporarily unreachable.")
     if response.status_code >= 400:
         try:
             detail = response.json().get("message") or response.json().get("msg") or "Database request failed."
@@ -186,17 +200,24 @@ async def chat(payload: ChatRequest, authorization: str | None = Header(default=
     messages = [{"role": "system", "content": system_prompt}]
     messages.extend({"role": m["role"], "content": m["content"]} for m in history[-40:])
 
-    async with httpx.AsyncClient(timeout=90) as client:
-        response = await client.post(
-            f"{LLM_API_URL}/chat/completions",
-            headers={"Authorization": f"Bearer {LLM_API_KEY}", "Content-Type": "application/json"},
-            json={"model": LLM_MODEL, "messages": messages, "temperature": creativity},
-        )
+    try:
+        async with httpx.AsyncClient(timeout=90) as client:
+            response = await client.post(
+                f"{LLM_API_URL}/chat/completions",
+                headers={"Authorization": f"Bearer {LLM_API_KEY}", "Content-Type": "application/json"},
+                json={"model": LLM_MODEL, "messages": messages, "temperature": creativity},
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="The language model request timed out.")
+    except httpx.RequestError:
+        raise HTTPException(status_code=503, detail="The language model provider is temporarily unreachable.")
     if response.status_code >= 400:
         raise HTTPException(status_code=502, detail="The language model provider returned an error.")
     try:
         answer = response.json()["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError):
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("Empty model response")
+    except (ValueError, KeyError, IndexError, TypeError):
         raise HTTPException(status_code=502, detail="The language model returned an unexpected response.")
     await supabase_request(
         "POST", "/rest/v1/messages", token,
@@ -208,6 +229,46 @@ async def chat(payload: ChatRequest, authorization: str | None = Header(default=
         json={"updated_at": datetime.now(timezone.utc).isoformat()},
     )
     return {"answer": answer}
+
+
+@app.post("/api/images/generate")
+async def generate_image(payload: ImageGenerateRequest, authorization: str | None = Header(default=None)):
+    await authenticated_user(authorization)
+    if not IMAGE_API_KEY:
+        raise HTTPException(status_code=503, detail="Image generation is not configured on the server yet.")
+    prompt = payload.prompt.strip()
+    if not prompt:
+        raise HTTPException(status_code=422, detail="Enter a prompt before generating an image.")
+    try:
+        async with httpx.AsyncClient(timeout=180) as client:
+            response = await client.post(
+                f"{IMAGE_API_URL}/images/generations",
+                headers={"Authorization": f"Bearer {IMAGE_API_KEY}", "Content-Type": "application/json"},
+                json={
+                    "model": IMAGE_MODEL,
+                    "prompt": prompt,
+                    "size": payload.size,
+                    "quality": payload.quality,
+                    "n": 1,
+                },
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="Image generation timed out. Please try again.")
+    except httpx.RequestError:
+        raise HTTPException(status_code=503, detail="The image provider is temporarily unreachable.")
+    if response.status_code >= 400:
+        raise HTTPException(status_code=502, detail="The image provider could not complete the request. Check provider settings or prompt.")
+    try:
+        image_data = response.json()["data"][0]
+        if image_data.get("b64_json"):
+            image_result = {"data_url": f"data:image/png;base64,{image_data['b64_json']}"}
+        elif image_data.get("url", "").startswith("https://"):
+            image_result = {"url": image_data["url"]}
+        else:
+            raise ValueError("No supported image output")
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(status_code=502, detail="The image provider returned an unexpected response.")
+    return {"images": [image_result], "model": IMAGE_MODEL}
 
 
 @app.get("/api/personality")
@@ -223,9 +284,26 @@ async def get_personality(authorization: str | None = Header(default=None)):
 @app.put("/api/personality")
 async def save_personality(payload: PersonalityUpdate, authorization: str | None = Header(default=None)):
     user_id, token = await authenticated_user(authorization)
-    settings = {**DEFAULT_PERSONALITY, **payload.settings}
-    settings["creativity"] = max(0.0, min(1.0, float(settings.get("creativity", 0.5))))
-    settings["custom_instructions"] = str(settings.get("custom_instructions", ""))[:4000]
+    allowed = {key: value for key, value in payload.settings.items() if key in DEFAULT_PERSONALITY}
+    settings = {**DEFAULT_PERSONALITY, **allowed}
+    try:
+        creativity = float(settings.get("creativity", 0.5))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="Creativity must be a number between 0 and 1.")
+    if not 0 <= creativity <= 1:
+        raise HTTPException(status_code=422, detail="Creativity must be between 0 and 1.")
+    for key, choices in {
+        "tone": {"friendly", "professional", "calm", "direct", "curious"},
+        "verbosity": {"concise", "balanced", "detailed"},
+        "formality": {"casual", "balanced", "formal"},
+        "humor": {"none", "light", "playful"},
+    }.items():
+        if settings[key] not in choices:
+            raise HTTPException(status_code=422, detail=f"Invalid {key} setting.")
+    if not isinstance(settings.get("custom_instructions"), str):
+        raise HTTPException(status_code=422, detail="Custom instructions must be text.")
+    settings["creativity"] = creativity
+    settings["custom_instructions"] = settings["custom_instructions"][:4000]
     rows = await supabase_request(
         "POST", "/rest/v1/personality_settings", token,
         json={"user_id": user_id, "settings": settings, "updated_at": datetime.now(timezone.utc).isoformat()},
