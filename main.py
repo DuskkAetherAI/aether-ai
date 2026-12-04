@@ -19,6 +19,18 @@ LLM_MODEL = os.getenv("LLM_MODEL", "")
 IMAGE_API_URL = os.getenv("IMAGE_API_URL", "https://api.openai.com/v1").rstrip("/")
 IMAGE_API_KEY = os.getenv("IMAGE_API_KEY", "")
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2")
+LLM_FALLBACK1_API_URL = os.getenv("LLM_FALLBACK1_API_URL", "").rstrip("/")
+LLM_FALLBACK1_API_KEY = os.getenv("LLM_FALLBACK1_API_KEY", "")
+LLM_FALLBACK1_MODEL = os.getenv("LLM_FALLBACK1_MODEL", "")
+LLM_FALLBACK2_API_URL = os.getenv("LLM_FALLBACK2_API_URL", "").rstrip("/")
+LLM_FALLBACK2_API_KEY = os.getenv("LLM_FALLBACK2_API_KEY", "")
+LLM_FALLBACK2_MODEL = os.getenv("LLM_FALLBACK2_MODEL", "")
+CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
+CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "")
+CLOUDFLARE_IMAGE_MODEL = os.getenv("CLOUDFLARE_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
+AI_HORDE_API_KEY = os.getenv("AI_HORDE_API_KEY", "")
+AI_HORDE_MODEL = os.getenv("AI_HORDE_MODEL", "stable_diffusion")
+ROLEPLAY_PERSONALITY_DEFAULT = {"tone": "creative", "verbosity": "balanced", "formality": "casual", "humor": "light", "creativity": 0.8, "custom_instructions": ""}
 
 app = FastAPI(title="AETHER AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -35,6 +47,7 @@ DEFAULT_PERSONALITY = {
 
 class ConversationCreate(BaseModel):
     title: str = Field(default="New conversation", max_length=200)
+    workspace: Literal["assistant", "roleplay"] = "assistant"
 
 
 class ChatRequest(BaseModel):
