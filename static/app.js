@@ -231,7 +231,10 @@ async function sendMessage(event) {
     const pending = document.createElement('div'); pending.className = 'message assistant'; pending.id = 'pending'; pending.innerHTML = '<div class="message-avatar">A</div><div class="message-content"><div class="message-label">AETHER</div><div class="muted">Thinking…</div></div>';
     target.append(pending); target.scrollTop = target.scrollHeight;
     const result = await api('/api/chat', { method: 'POST', body: JSON.stringify({ conversation_id: activeConversation, message }) });
-    $('pending').remove(); renderMessage({ role: 'assistant', content: result.answer });
+    $('pending').remove();
+    const latestMessages = await api(`/api/conversations/${activeConversation}/messages`);
+    target.replaceChildren();
+    latestMessages.forEach(renderMessage);
     await loadConversationsListOnly(); target.scrollTop = target.scrollHeight;
   } catch (error) { $('pending')?.remove(); toast(error.message); }
 }
