@@ -134,11 +134,11 @@ async def public_config():
 
 
 @app.get("/api/conversations")
-async def list_conversations(authorization: str | None = Header(default=None)):
+async def list_conversations(workspace: Literal["assistant", "roleplay"] = "assistant", authorization: str | None = Header(default=None)):
     _, token = await authenticated_user(authorization)
     return await supabase_request(
         "GET", "/rest/v1/conversations", token,
-        params={"select": "id,title,created_at,updated_at", "order": "updated_at.desc", "limit": "100"},
+        params={"select": "id,title,workspace,created_at,updated_at", "workspace": f"eq.{workspace}", "order": "updated_at.desc", "limit": "100"},
     )
 
 
@@ -147,7 +147,7 @@ async def create_conversation(payload: ConversationCreate, authorization: str | 
     user_id, token = await authenticated_user(authorization)
     rows = await supabase_request(
         "POST", "/rest/v1/conversations", token,
-        json={"user_id": user_id, "title": payload.title},
+        json={"user_id": user_id, "title": payload.title, "workspace": payload.workspace},
     )
     return rows[0] if rows else None
 
@@ -169,7 +169,7 @@ async def chat(payload: ChatRequest, authorization: str | None = Header(default=
 
     conversations = await supabase_request(
         "GET", "/rest/v1/conversations", token,
-        params={"select": "id,title", "id": f"eq.{payload.conversation_id}", "limit": "1"},
+        params={"select": "id,title,workspace", "id": f"eq.{payload.conversation_id}", "limit": "1"},
     )
     if not conversations:
         raise HTTPException(status_code=404, detail="Conversation not found.")
@@ -182,15 +182,19 @@ async def chat(payload: ChatRequest, authorization: str | None = Header(default=
         "GET", "/rest/v1/messages", token,
         params={"select": "role,content", "conversation_id": f"eq.{payload.conversation_id}", "order": "created_at.asc", "limit": "40"},
     )
+    workspace = conversations[0].get("workspace", "assistant")
+    settings_table = "roleplay_personality_settings" if workspace == "roleplay" else "personality_settings"
+    memories_table = "roleplay_memories" if workspace == "roleplay" else "memories"
+    defaults = ROLEPLAY_PERSONALITY_DEFAULT if workspace == "roleplay" else DEFAULT_PERSONALITY
     settings_rows = await supabase_request(
-        "GET", "/rest/v1/personality_settings", token,
+        "GET", f"/rest/v1/{settings_table}", token,
         params={"select": "settings", "user_id": f"eq.{user_id}", "limit": "1"},
     )
     memories = await supabase_request(
-        "GET", "/rest/v1/memories", token,
+        "GET", f"/rest/v1/{memories_table}", token,
         params={"select": "category,content", "user_id": f"eq.{user_id}", "order": "created_at.desc", "limit": "30"},
     )
-    settings = (settings_rows[0].get("settings") if settings_rows else None) or DEFAULT_PERSONALITY
+    settings = (settings_rows[0].get("settings") if settings_rows else None) or defaults
     memory_text = "\n".join(f"- ({m['category']}) {m['content']}" for m in memories)
     creativity = max(0.0, min(1.0, float(settings.get("creativity", 0.5))))
     preferences = (
