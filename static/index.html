@@ -38,6 +38,7 @@
       <nav id="conversation-list" class="conversation-list"></nav>
       <div class="sidebar-bottom">
         <button class="nav-button active" data-panel="chat">◈ <span>Chat</span></button>
+        <button class="nav-button" data-panel="images">▧ <span>Image Studio</span></button>
         <button class="nav-button" data-panel="personality">✳ <span>Personality Studio</span></button>
         <button class="nav-button" data-panel="memory">⌁ <span>Memory</span></button>
         <div class="account-row"><div id="account-avatar" class="avatar">A</div><div class="account-copy"><strong id="account-email">Account</strong><span>Signed in</span></div><button id="sign-out" class="icon-button" type="button" title="Sign out" aria-label="Sign out">↪</button></div>
@@ -50,6 +51,19 @@
       <section id="chat-panel" class="panel chat-layout">
         <div id="messages" class="messages"><div class="welcome"><div class="welcome-orb">A</div><p class="eyebrow">AETHER AI</p><h1>What would you like<br/>to explore today?</h1><p class="muted">Ask a question, work through an idea, or start something new.</p><div class="suggestions"><button data-prompt="Help me organize an idea I have.">Organize an idea <span>↗</span></button><button data-prompt="Explain a difficult topic clearly, step by step.">Learn something <span>↗</span></button><button data-prompt="Help me plan a project from the beginning.">Plan a project <span>↗</span></button></div></div></div>
         <form id="chat-form" class="composer"><textarea id="message-input" rows="1" maxlength="12000" placeholder="Message AETHER…" required></textarea><div class="composer-bottom"><span>Enter to send · Shift + Enter for a new line</span><button class="send-button" type="submit" aria-label="Send">↑</button></div></form>
+      </section>
+
+      <section id="images-panel" class="panel settings-panel hidden">
+        <div class="panel-intro"><p class="eyebrow">IMAGE STUDIO</p><h1>Turn a prompt into an image.</h1><p class="muted">Describe what you want to create. Generated images are shown here for this session and are not saved to your conversation history.</p></div>
+        <form id="image-form" class="image-form">
+          <label class="setting-card wide">Image prompt <span>Describe the subject, style, lighting, composition, and details.</span><textarea id="image-prompt" rows="5" maxlength="4000" placeholder="A quiet greenhouse at dawn, soft natural light, botanical editorial photography…" required></textarea></label>
+          <div class="image-options">
+            <label class="setting-card">Aspect ratio<select id="image-size"><option value="1024x1024">Square</option><option value="1536x1024">Landscape</option><option value="1024x1536">Portrait</option></select></label>
+            <label class="setting-card">Quality<select id="image-quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+          </div>
+          <div class="save-row"><span id="image-status" class="status" role="status" aria-live="polite"></span><button id="image-submit" class="primary" type="submit">Generate image</button></div>
+        </form>
+        <div id="image-results" class="image-results" aria-live="polite"></div>
       </section>
 
       <section id="personality-panel" class="panel settings-panel hidden">
