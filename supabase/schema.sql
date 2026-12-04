@@ -5,6 +5,7 @@ create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   title text not null default 'New conversation' check (char_length(title) <= 200),
+  workspace text not null default 'assistant' check (workspace in ('assistant', 'roleplay')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, user_id)
@@ -86,6 +87,46 @@ create policy "users manage own memories" on public.memories
 
 drop policy if exists "users manage own personality settings" on public.personality_settings;
 create policy "users manage own personality settings" on public.personality_settings
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+
+-- Separate Creative RP data. These tables share the same database but not the
+-- main assistant's memories or personality settings.
+create table if not exists public.roleplay_memories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  category text not null default 'general' check (char_length(category) <= 80),
+  content text not null check (char_length(content) <= 5000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.roleplay_personality_settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  settings jsonb not null default '{"tone":"creative","verbosity":"balanced","formality":"casual","humor":"light","creativity":0.8,"custom_instructions":""}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists conversations_user_workspace_updated_idx
+  on public.conversations(user_id, workspace, updated_at desc);
+create index if not exists roleplay_memories_user_created_idx
+  on public.roleplay_memories(user_id, created_at desc);
+
+alter table public.roleplay_memories enable row level security;
+alter table public.roleplay_personality_settings enable row level security;
+revoke all on public.roleplay_memories, public.roleplay_personality_settings from anon;
+grant select, insert, update, delete on public.roleplay_memories, public.roleplay_personality_settings to authenticated;
+
+drop policy if exists "users manage own roleplay memories" on public.roleplay_memories;
+create policy "users manage own roleplay memories" on public.roleplay_memories
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "users manage own roleplay personality settings" on public.roleplay_personality_settings;
+create policy "users manage own roleplay personality settings" on public.roleplay_personality_settings
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
