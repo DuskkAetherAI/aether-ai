@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.0';
 
 const $ = (id) => document.getElementById(id);
 let supabase;
+let allowedEmail = "";
 let activeConversation = null;
 let activePanel = 'chat';
 let activeWorkspace = 'assistant';
@@ -11,6 +12,7 @@ async function init() {
   const configResponse = await fetch('/api/config');
   if (!configResponse.ok) throw new Error('The app is not configured yet.');
   const config = await configResponse.json();
+  allowedEmail = (config.allowed_email || "").trim().toLowerCase();
   supabase = createClient(config.supabase_url, config.supabase_publishable_key, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
@@ -25,29 +27,10 @@ async function init() {
   }
 }
 
-let authMode = 'signin';
-
 function showAuth(message = '') {
   $('app').classList.add('hidden');
   $('auth-screen').classList.remove('hidden');
   $('auth-status').textContent = message;
-}
-
-function setAuthMode(mode) {
-  authMode = mode;
-  const signup = mode === 'signup';
-  $('auth-title').textContent = signup ? 'Create your account' : 'Welcome back';
-  $('auth-submit').textContent = signup ? 'Create account' : 'Sign in';
-  $('auth-mode-toggle').textContent = signup ? 'Already have an account? Sign in' : 'New to AETHER? Create an account';
-  $('auth-hint').textContent = signup
-    ? 'Use an email address you can access. You may need to confirm it before signing in.'
-    : 'Sign in to access your conversations, memories, and preferences.';
-  $('auth-password').autocomplete = signup ? 'new-password' : 'current-password';
-  $('auth-status').textContent = '';
-}
-
-function toggleAuthMode() {
-  setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
 }
 
 async function submitAuth(event) {
@@ -55,26 +38,14 @@ async function submitAuth(event) {
   const email = $('auth-email').value.trim().toLowerCase();
   const password = $('auth-password').value;
   $('auth-submit').disabled = true;
-  $('auth-status').textContent = authMode === 'signup' ? 'Creating account…' : 'Signing in…';
+  $('auth-status').textContent = 'Signing in…';
   try {
-    if (authMode === 'signup') {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: window.location.origin }
-      });
-      if (error) throw error;
-      if (data.session?.user && !data.session.user.is_anonymous) {
-        await enterApp(data.session);
-      } else {
-        $('auth-status').textContent = 'Account created. Check your email for a confirmation link, then sign in.';
-      }
-    } else {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      if (!data.session?.user || data.session.user.is_anonymous) throw new Error('A regular email account is required.');
-      await enterApp(data.session);
-    }
+    if (!allowedEmail) throw new Error('AETHER single-account access is not configured yet.');
+    if (email !== allowedEmail) throw new Error('This account is not authorized to access AETHER.');
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    if (!data.session?.user || data.session.user.is_anonymous) throw new Error('A regular email account is required.');
+    await enterApp(data.session);
   } catch (error) {
     $('auth-status').textContent = error.message || 'Authentication failed.';
   } finally {
@@ -85,6 +56,11 @@ async function submitAuth(event) {
 async function enterApp(session) {
   if (!session?.user || session.user.is_anonymous) {
     showAuth('Please sign in with your email and password.');
+    return;
+  }
+  if (!allowedEmail || (session.user.email || '').trim().toLowerCase() !== allowedEmail) {
+    await supabase.auth.signOut();
+    showAuth('This account is not authorized to access AETHER.');
     return;
   }
   $('auth-screen').classList.add('hidden');
@@ -121,7 +97,6 @@ async function api(path, options = {}) {
 
 function wireEvents() {
   $('auth-form').addEventListener('submit', submitAuth);
-  $('auth-mode-toggle').addEventListener('click', toggleAuthMode);
   $('sign-out').addEventListener('click', signOut);
 
   $('new-chat').addEventListener('click', () => { activeWorkspace = 'assistant'; createConversation(); });
