@@ -130,6 +130,7 @@ function wireEvents() {
   });
   document.querySelectorAll('.nav-button').forEach(button => button.addEventListener('click', () => switchPanel(button.dataset.panel)));
   document.querySelectorAll('.suggestions button').forEach(button => button.addEventListener('click', () => { $('message-input').value = button.dataset.prompt; $('message-input').focus(); }));
+  $('image-form').addEventListener('submit', generateImage);
   $('personality-form').addEventListener('submit', savePersonality);
   $('personality-form').elements.creativity.addEventListener('input', (event) => $('creativity-value').textContent = Number(event.target.value).toFixed(2));
   $('memory-form').addEventListener('submit', saveMemory);
@@ -214,11 +215,47 @@ async function sendMessage(event) {
 
 function switchPanel(name) {
   activePanel = name;
-  ['chat', 'personality', 'memory'].forEach(panel => $(`${panel}-panel`).classList.toggle('hidden', panel !== name));
+  ['chat', 'images', 'personality', 'memory'].forEach(panel => $(`${panel}-panel`).classList.toggle('hidden', panel !== name));
   document.querySelectorAll('.nav-button').forEach(button => button.classList.toggle('active', button.dataset.panel === name));
-  $('panel-title').textContent = name === 'chat' ? 'Conversation' : name === 'personality' ? 'Personality Studio' : 'Memory';
+  $('panel-title').textContent = name === 'chat' ? 'Conversation' : name === 'images' ? 'Image Studio' : name === 'personality' ? 'Personality Studio' : 'Memory';
   if (name === 'memory') loadMemories();
   document.querySelector('.sidebar').classList.remove('open');
+}
+
+async function generateImage(event) {
+  event.preventDefault();
+  const prompt = $('image-prompt').value.trim();
+  if (!prompt) return;
+  const button = $('image-submit');
+  button.disabled = true;
+  button.textContent = 'Generating…';
+  $('image-status').textContent = 'Creating your image. This may take a little while.';
+  try {
+    const result = await api('/api/images/generate', {
+      method: 'POST',
+      body: JSON.stringify({ prompt, size: $('image-size').value, quality: $('image-quality').value })
+    });
+    const gallery = $('image-results');
+    gallery.replaceChildren();
+    (result.images || []).forEach((imageData) => {
+      const figure = document.createElement('figure');
+      figure.className = 'generated-image';
+      const image = document.createElement('img');
+      image.src = imageData.data_url || imageData.url;
+      image.alt = prompt;
+      image.loading = 'lazy';
+      const caption = document.createElement('figcaption');
+      caption.textContent = prompt;
+      figure.append(image, caption);
+      gallery.append(figure);
+    });
+    $('image-status').textContent = 'Image generated.';
+  } catch (error) {
+    $('image-status').textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Generate image';
+  }
 }
 
 async function loadPersonality() {
