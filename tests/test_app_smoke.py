@@ -17,6 +17,9 @@ class FakeImageResponse:
 class FakeAsyncClient:
     last_request = None
 
+    def __init__(self, *args, **kwargs):
+        self.timeout = kwargs.get("timeout")
+
     async def __aenter__(self):
         return self
 
