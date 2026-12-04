@@ -1,12 +1,15 @@
 # AETHER AI
 
-Conversational assistant using FastAPI, Supabase email/password Auth and Postgres, and an OpenAI-compatible chat-completions endpoint.
+Conversational assistant using FastAPI, Supabase email/password Auth and Postgres, configurable OpenAI-compatible text providers, and a separate Creative RP workspace.
 
 ## Features in this starter
 
 - Email/password sign-in and account registration
 - Conversation and message history
-- User-editable personality settings
+- User-editable main assistant personality settings
+- Separate Creative RP conversations, personality settings, and persistent memories
+- Message deletion and clear-current-conversation controls
+- Groq primary with Cloudflare Workers AI and OpenRouter fallback configuration slots
 - Explicitly user-managed memories (no automatic memory extraction)
 - Per-user database isolation through Supabase Row Level Security
 - LLM and image-generation credentials held only in server environment variables
@@ -18,9 +21,9 @@ Required server variables:
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
-- `LLM_API_URL` (base URL ending before `/chat/completions`)
-- `LLM_API_KEY`
-- `LLM_MODEL`
+- `GROQ_API_URL`, `GROQ_API_KEY`, `GROQ_MODEL` (primary; legacy `LLM_*` variables remain supported)
+- `LLM_FALLBACK1_API_URL`, `LLM_FALLBACK1_API_KEY`, `LLM_FALLBACK1_MODEL` (Cloudflare Workers AI)
+- `LLM_FALLBACK2_API_URL`, `LLM_FALLBACK2_API_KEY`, `LLM_FALLBACK2_MODEL` (OpenRouter)
 - `IMAGE_API_URL` (defaults to `https://api.openai.com/v1`)
 - `IMAGE_API_KEY` (server-side secret for an image provider)
 - `IMAGE_MODEL` (defaults to `gpt-image-2`)
@@ -50,7 +53,7 @@ Open http://127.0.0.1:8000.
 
 `render.yaml` defines a Free Ohio web service. Push this directory to a GitHub repository, then connect it to the Render `AI Creation Platform` project. Enable email/password sign-in in Supabase and keep email confirmation enabled. Add the Supabase publishable key and LLM variables as Render environment variables before expecting chat to work.
 
-The Supabase schema is created separately in the connected project. The SQL enables RLS and owner-scoped policies for every app table.
+The Supabase schema is created separately in the connected project. The SQL enables RLS and owner-scoped policies for every app table. Creative RP uses separate `roleplay_memories` and `roleplay_personality_settings` tables and a `workspace` discriminator on conversations.
 
 ## Response behavior
 
@@ -58,6 +61,7 @@ AETHER's system prompt is designed to avoid unnecessary refusals, generic discla
 
 ## Current limitations
 
-- No LLM or image provider credentials have been configured yet; the Image Studio returns a clear setup message until its provider key is added. Image generation is usage-billed by the provider and should be configured/managed by an authorized account owner.
+- Provider environment slots are defined, but provider credentials and model IDs still need to be entered by the authorized account operator. Text failover is active when each provider's URL, key, and model are configured.
+- Cloudflare Image Generation and AI Horde environment slots are placeholders only; the current Image Studio endpoint still uses the generic OpenAI-compatible image API configuration. A provider-specific image adapter is still required.
 - This starter does not include streaming responses, file uploads, automatic memory extraction, or multi-factor authentication.
 - Free Render instances may sleep; free-tier quotas and provider usage limits apply.
