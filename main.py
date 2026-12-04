@@ -273,6 +273,91 @@ async def chat(payload: ChatRequest, authorization: str | None = Header(default=
     return {"answer": answer}
 
 
+@app.delete("/api/conversations/{conversation_id}/messages")
+async def clear_conversation_messages(conversation_id: UUID, authorization: str | None = Header(default=None)):
+    _, token = await authenticated_user(authorization)
+    await supabase_request(
+        "DELETE", "/rest/v1/messages", token,
+        params={"conversation_id": f"eq.{conversation_id}"},
+        prefer="return=minimal",
+    )
+    return {"ok": True}
+
+
+@app.delete("/api/messages/{message_id}")
+async def delete_message(message_id: UUID, authorization: str | None = Header(default=None)):
+    _, token = await authenticated_user(authorization)
+    await supabase_request("DELETE", "/rest/v1/messages", token, params={"id": f"eq.{message_id}"}, prefer="return=minimal")
+    return {"ok": True}
+
+
+@app.get("/api/roleplay/personality")
+async def get_roleplay_personality(authorization: str | None = Header(default=None)):
+    user_id, token = await authenticated_user(authorization)
+    rows = await supabase_request(
+        "GET", "/rest/v1/roleplay_personality_settings", token,
+        params={"select": "settings", "user_id": f"eq.{user_id}", "limit": "1"},
+    )
+    return rows[0]["settings"] if rows else ROLEPLAY_PERSONALITY_DEFAULT
+
+
+@app.put("/api/roleplay/personality")
+async def save_roleplay_personality(payload: PersonalityUpdate, authorization: str | None = Header(default=None)):
+    user_id, token = await authenticated_user(authorization)
+    settings = {**ROLEPLAY_PERSONALITY_DEFAULT, **{k: v for k, v in payload.settings.items() if k in ROLEPLAY_PERSONALITY_DEFAULT}}
+    try:
+        creativity = float(settings.get("creativity", 0.8))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="Creativity must be a number between 0 and 1.")
+    if not 0 <= creativity <= 1:
+        raise HTTPException(status_code=422, detail="Creativity must be between 0 and 1.")
+    for key, choices in {
+        "tone": {"friendly", "professional", "calm", "direct", "curious", "creative"},
+        "verbosity": {"concise", "balanced", "detailed"},
+        "formality": {"casual", "balanced", "formal"},
+        "humor": {"none", "light", "playful"},
+    }.items():
+        if not isinstance(settings[key], str) or settings[key] not in choices:
+            raise HTTPException(status_code=422, detail=f"Invalid {key} setting.")
+    if not isinstance(settings.get("custom_instructions"), str):
+        raise HTTPException(status_code=422, detail="Custom instructions must be text.")
+    settings["creativity"] = creativity
+    settings["custom_instructions"] = settings["custom_instructions"][:4000]
+    rows = await supabase_request(
+        "POST", "/rest/v1/roleplay_personality_settings", token,
+        json={"user_id": user_id, "settings": settings, "updated_at": datetime.now(timezone.utc).isoformat()},
+        params={"on_conflict": "user_id"},
+        prefer="resolution=merge-duplicates,return=representation",
+    )
+    return rows[0]["settings"] if rows else settings
+
+
+@app.get("/api/roleplay/memories")
+async def list_roleplay_memories(authorization: str | None = Header(default=None)):
+    _, token = await authenticated_user(authorization)
+    return await supabase_request(
+        "GET", "/rest/v1/roleplay_memories", token,
+        params={"select": "id,category,content,created_at", "order": "created_at.desc", "limit": "100"},
+    )
+
+
+@app.post("/api/roleplay/memories")
+async def add_roleplay_memory(payload: MemoryCreate, authorization: str | None = Header(default=None)):
+    user_id, token = await authenticated_user(authorization)
+    rows = await supabase_request(
+        "POST", "/rest/v1/roleplay_memories", token,
+        json={"user_id": user_id, "category": payload.category, "content": payload.content},
+    )
+    return rows[0] if rows else None
+
+
+@app.delete("/api/roleplay/memories/{memory_id}")
+async def delete_roleplay_memory(memory_id: UUID, authorization: str | None = Header(default=None)):
+    _, token = await authenticated_user(authorization)
+    await supabase_request("DELETE", "/rest/v1/roleplay_memories", token, params={"id": f"eq.{memory_id}"}, prefer="return=minimal")
+    return {"ok": True}
+
+
 @app.post("/api/images/generate")
 async def generate_image(payload: ImageGenerateRequest, authorization: str | None = Header(default=None)):
     await authenticated_user(authorization)
