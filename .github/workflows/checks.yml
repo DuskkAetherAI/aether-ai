@@ -20,9 +20,9 @@ jobs:
           node-version: "22"
       - name: Install backend dependencies
         run: pip install -r requirements.txt
-      - name: Compile Python
+      - name: Compile Python sources
         run: python -m compileall -q main.py tests
       - name: Check frontend JavaScript syntax
         run: node --check static/app.js
-      - name: Run application smoke tests
+      - name: Run application and image-adapter tests
         run: python -m unittest discover -s tests -v
