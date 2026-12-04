@@ -22,3 +22,9 @@ projects:
                 sync: false
               - key: LLM_MODEL
                 sync: false
+              - key: IMAGE_API_URL
+                value: https://api.openai.com/v1
+              - key: IMAGE_API_KEY
+                sync: false
+              - key: IMAGE_MODEL
+                value: gpt-image-2
