@@ -59,6 +59,6 @@ AETHER's system prompt is designed to avoid unnecessary refusals, generic discla
 ## Current limitations
 
 - Provider environment slots are defined, but provider credentials and model IDs still need to be entered by the authorized account operator. Text failover is active when each provider's URL, key, and model are configured.
-- Image Studio now tries Cloudflare Workers AI FLUX.1 Schnell first and AI Horde second. AI Horde requests are explicitly SFW (`nsfw: false`, `censor_nsfw: true`). Cloudflare FLUX.1 Schnell accepts prompt and steps; its adapter maps quality to steps, while exact aspect-ratio selection is available only on the AI Horde fallback. Configure `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `AI_HORDE_API_KEY` to enable the providers.
+- Image Studio now tries Cloudflare Workers AI FLUX.1 Schnell first and AI Horde second. AI Horde requests are explicitly SFW (`nsfw: false`, `censor_nsfw: true`). Cloudflare FLUX.1 Schnell accepts prompt and steps; its adapter maps quality to steps, while exact aspect-ratio selection is available only on the AI Horde fallback. Configure `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `AI_HORDE_API_KEY` to enable the providers. The Horde adapter does not use its anonymous key and requires an authenticated key.
 - This starter does not include streaming responses, file uploads, automatic memory extraction, or multi-factor authentication.
 - Free Render instances may sleep; free-tier quotas and provider usage limits apply.
