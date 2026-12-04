@@ -21,9 +21,9 @@ Required server variables:
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
-- `GROQ_API_URL`, `GROQ_API_KEY`, `GROQ_MODEL` (primary; legacy `LLM_*` variables remain supported)
-- `LLM_FALLBACK1_API_URL`, `LLM_FALLBACK1_API_KEY`, `LLM_FALLBACK1_MODEL` (Cloudflare Workers AI)
-- `LLM_FALLBACK2_API_URL`, `LLM_FALLBACK2_API_KEY`, `LLM_FALLBACK2_MODEL` (OpenRouter)
+- `GROQ_API_URL`, `GROQ_API_KEY`, `GROQ_MODEL` (primary; default model `openai/gpt-oss-20b`; legacy `LLM_*` variables remain supported)
+- `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and optional `LLM_FALLBACK1_API_URL`, `LLM_FALLBACK1_MODEL` (Cloudflare Workers AI; default model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`; URL is derived from account ID when omitted)
+- `LLM_FALLBACK2_API_URL`, `LLM_FALLBACK2_API_KEY`, `LLM_FALLBACK2_MODEL` (OpenRouter; default router `openrouter/free`)
 - `IMAGE_API_URL` (defaults to `https://api.openai.com/v1`)
 - `IMAGE_API_KEY` (server-side secret for an image provider)
 - `IMAGE_MODEL` (defaults to `gpt-image-2`)
@@ -62,6 +62,6 @@ AETHER's system prompt is designed to avoid unnecessary refusals, generic discla
 ## Current limitations
 
 - Provider environment slots are defined, but provider credentials and model IDs still need to be entered by the authorized account operator. Text failover is active when each provider's URL, key, and model are configured.
-- Cloudflare Image Generation and AI Horde environment slots are placeholders only; the current Image Studio endpoint still uses the generic OpenAI-compatible image API configuration. A provider-specific image adapter is still required.
+- Image Studio now tries Cloudflare Workers AI FLUX.1 Schnell first and AI Horde second. AI Horde requests are explicitly SFW (`nsfw: false`, `censor_nsfw: true`). Cloudflare FLUX.1 Schnell accepts prompt and steps; its adapter maps quality to steps, while exact aspect-ratio selection is available only on the AI Horde fallback. Configure `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and an AI Horde key to enable the providers.
 - This starter does not include streaming responses, file uploads, automatic memory extraction, or multi-factor authentication.
 - Free Render instances may sleep; free-tier quotas and provider usage limits apply.
