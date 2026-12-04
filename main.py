@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
+AETHER_ALLOWED_EMAIL = os.getenv("AETHER_ALLOWED_EMAIL", "").strip().casefold()
 LLM_API_URL = os.getenv("GROQ_API_URL", os.getenv("LLM_API_URL", "")).rstrip("/")
 LLM_API_KEY = os.getenv("GROQ_API_KEY", os.getenv("LLM_API_KEY", ""))
 LLM_MODEL = os.getenv("GROQ_MODEL") or os.getenv("LLM_MODEL") or "openai/gpt-oss-20b"
@@ -99,6 +100,13 @@ async def supabase_request(method: str, path: str, token: str, *, json: Any = No
     return response.json()
 
 
+def ensure_allowed_email(email: str) -> None:
+    if not AETHER_ALLOWED_EMAIL:
+        raise HTTPException(status_code=503, detail="AETHER single-account access is not configured.")
+    if not email or email.strip().casefold() != AETHER_ALLOWED_EMAIL:
+        raise HTTPException(status_code=403, detail="This account is not authorized to access AETHER.")
+
+
 async def authenticated_user(authorization: str | None) -> tuple[str, str]:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Please sign in to access AETHER.")
@@ -115,6 +123,7 @@ async def authenticated_user(authorization: str | None) -> tuple[str, str]:
     user = response.json()
     if user.get("is_anonymous") is not False:
         raise HTTPException(status_code=403, detail="Please sign in with an email and password.")
+    ensure_allowed_email(user.get("email", ""))
     return str(user["id"]), token
 
 
@@ -132,7 +141,7 @@ async def health():
 async def public_config():
     if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
         raise HTTPException(status_code=503, detail="Supabase configuration is incomplete.")
-    return {"supabase_url": SUPABASE_URL, "supabase_publishable_key": SUPABASE_PUBLISHABLE_KEY}
+    return {"supabase_url": SUPABASE_URL, "supabase_publishable_key": SUPABASE_PUBLISHABLE_KEY, "allowed_email": AETHER_ALLOWED_EMAIL}
 
 
 @app.get("/api/conversations")
