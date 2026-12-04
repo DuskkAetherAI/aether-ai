@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
-LLM_API_URL = os.getenv("LLM_API_URL", "").rstrip("/")
-LLM_API_KEY = os.getenv("LLM_API_KEY", "")
-LLM_MODEL = os.getenv("LLM_MODEL", "")
+LLM_API_URL = os.getenv("GROQ_API_URL", os.getenv("LLM_API_URL", "")).rstrip("/")
+LLM_API_KEY = os.getenv("GROQ_API_KEY", os.getenv("LLM_API_KEY", ""))
+LLM_MODEL = os.getenv("GROQ_MODEL", os.getenv("LLM_MODEL", ""))
 IMAGE_API_URL = os.getenv("IMAGE_API_URL", "https://api.openai.com/v1").rstrip("/")
 IMAGE_API_KEY = os.getenv("IMAGE_API_KEY", "")
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2")
@@ -164,9 +164,6 @@ async def list_messages(conversation_id: UUID, authorization: str | None = Heade
 @app.post("/api/chat")
 async def chat(payload: ChatRequest, authorization: str | None = Header(default=None)):
     user_id, token = await authenticated_user(authorization)
-    if not (LLM_API_URL and LLM_API_KEY and LLM_MODEL):
-        raise HTTPException(status_code=503, detail="The language model provider is not configured yet.")
-
     conversations = await supabase_request(
         "GET", "/rest/v1/conversations", token,
         params={"select": "id,title,workspace", "id": f"eq.{payload.conversation_id}", "limit": "1"},
