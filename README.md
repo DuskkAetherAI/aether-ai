@@ -1,10 +1,10 @@
 # AETHER AI
 
-Conversational assistant using FastAPI, Supabase anonymous Auth/Postgres sessions, and an OpenAI-compatible chat-completions endpoint.
+Conversational assistant using FastAPI, Supabase email/password Auth and Postgres, and an OpenAI-compatible chat-completions endpoint.
 
 ## Features in this starter
 
-- Automatic anonymous browser sessions (no sign-in screen)
+- Email/password sign-in and account registration
 - Conversation and message history
 - User-editable personality settings
 - Explicitly user-managed memories (no automatic memory extraction)
@@ -21,7 +21,7 @@ Required server variables:
 - `LLM_API_KEY`
 - `LLM_MODEL`
 
-Enable **Allow anonymous sign-ins** in Supabase Authentication settings. The backend accepts only Supabase anonymous-user sessions and the database uses owner-scoped RLS. Anyone who obtains the public Render URL can create a session and use the configured model; this is not private-link access control. Anonymous history is tied to that browser session and is not recoverable after clearing browser data or switching devices. The Supabase publishable key is designed for client/server public use. Never put a Supabase secret/service-role key in browser code.
+Enable email/password authentication in Supabase Authentication settings. Keep email confirmation enabled for public registration, and configure the allowed redirect URL to include the Render app URL. Each user signs in with their own account; database Row Level Security isolates conversations, messages, memories, and personality settings by authenticated user ID. Anyone can reach the public Render URL, but they must authenticate to access app data. The Supabase publishable key is designed for client/server public use. Never put a Supabase secret/service-role key in browser code.
 
 ## Run locally
 
@@ -41,7 +41,7 @@ Open http://127.0.0.1:8000.
 
 ## Deploy
 
-`render.yaml` defines a Free Ohio web service. Push this directory to a GitHub repository, then connect it to the Render `AI Creation Platform` project. Enable anonymous sign-ins in Supabase, then add the three LLM variables and Supabase publishable key as Render environment variables before expecting chat to work.
+`render.yaml` defines a Free Ohio web service. Push this directory to a GitHub repository, then connect it to the Render `AI Creation Platform` project. Enable email/password sign-in in Supabase and keep email confirmation enabled. Add the Supabase publishable key and LLM variables as Render environment variables before expecting chat to work.
 
 The Supabase schema is created separately in the connected project. The SQL enables RLS and owner-scoped policies for every app table.
 
