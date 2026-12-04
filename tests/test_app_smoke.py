@@ -39,6 +39,19 @@ class ApplicationSmokeTests(unittest.TestCase):
         self.assertIn("/api/roleplay/personality", routes)
         self.assertIn("/api/roleplay/memories", routes)
 
+    def test_single_account_allowlist_requires_configuration(self):
+        with patch.object(main, "AETHER_ALLOWED_EMAIL", ""):
+            with self.assertRaises(main.HTTPException) as raised:
+                main.ensure_allowed_email("user@example.com")
+        self.assertEqual(raised.exception.status_code, 503)
+
+    def test_single_account_allowlist_is_case_insensitive(self):
+        with patch.object(main, "AETHER_ALLOWED_EMAIL", "owner@example.com"):
+            main.ensure_allowed_email("Owner@Example.com")
+            with self.assertRaises(main.HTTPException) as raised:
+                main.ensure_allowed_email("other@example.com")
+        self.assertEqual(raised.exception.status_code, 403)
+
     def test_provider_model_defaults_are_present(self):
         self.assertTrue(main.LLM_MODEL)
         self.assertTrue(main.LLM_FALLBACK1_MODEL)
