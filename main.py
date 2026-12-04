@@ -84,8 +84,8 @@ async def authenticated_user(authorization: str | None) -> tuple[str, str]:
     if response.status_code != 200:
         raise HTTPException(status_code=401, detail="Your session is invalid or expired. Please sign in again.")
     user = response.json()
-    if user.get("is_anonymous") is not True:
-        raise HTTPException(status_code=403, detail="AETHER requires an anonymous browser session.")
+    if user.get("is_anonymous") is not False:
+        raise HTTPException(status_code=403, detail="Please sign in with an email and password.")
     return str(user["id"]), token
 
 
