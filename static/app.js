@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 let supabase;
 let activeConversation = null;
 let activePanel = 'chat';
+let activeWorkspace = 'assistant';
 let conversations = [];
 
 async function init() {
@@ -123,7 +124,13 @@ function wireEvents() {
   $('auth-mode-toggle').addEventListener('click', toggleAuthMode);
   $('sign-out').addEventListener('click', signOut);
 
-  $('new-chat').addEventListener('click', createConversation);
+  $('new-chat').addEventListener('click', () => { activeWorkspace = 'assistant'; createConversation(); });
+  $('new-rp').addEventListener('click', () => { activeWorkspace = 'roleplay'; createConversation(); });
+  $('rp-chat-form').addEventListener('submit', sendMessage);
+  $('clear-rp-messages').addEventListener('click', clearCurrentMessages);
+  $('rp-personality-form').addEventListener('submit', saveRoleplayPersonality);
+  $('rp-personality-form').elements.creativity.addEventListener('input', e => $('rp-creativity-value').textContent = Number(e.target.value).toFixed(2));
+  $('rp-memory-form').addEventListener('submit', saveRoleplayMemory);
   $('chat-form').addEventListener('submit', sendMessage);
   $('message-input').addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); $('chat-form').requestSubmit(); }
@@ -138,7 +145,7 @@ function wireEvents() {
 }
 
 async function loadConversations() {
-  conversations = await api('/api/conversations');
+  conversations = await api(`/api/conversations?workspace=${activeWorkspace}`);
   const list = $('conversation-list'); list.replaceChildren();
   conversations.forEach(conversation => {
     const button = document.createElement('button');
@@ -152,7 +159,7 @@ async function loadConversations() {
 
 async function createConversation() {
   try {
-    const conversation = await api('/api/conversations', { method: 'POST', body: JSON.stringify({ title: 'New conversation' }) });
+    const conversation = await api('/api/conversations', { method: 'POST', body: JSON.stringify({ title: 'New conversation', workspace: activeWorkspace }) });
     activeConversation = conversation.id;
     await loadConversations();
     $('messages').replaceChildren();
@@ -170,16 +177,17 @@ function createWelcome() {
 async function openConversation(id) {
   activeConversation = id;
   const messages = await api(`/api/conversations/${id}/messages`);
-  $('messages').replaceChildren();
-  if (!messages.length) $('messages').append(createWelcome());
+  const target = activeWorkspace === 'roleplay' ? $('rp-messages') : $('messages');
+  target.replaceChildren();
+  if (!messages.length) target.append(createWelcome());
   messages.forEach(renderMessage);
-  $('messages').scrollTop = $('messages').scrollHeight;
+  target.scrollTop = target.scrollHeight;
   await loadConversationsListOnly();
   switchPanel('chat');
 }
 
 async function loadConversationsListOnly() {
-  conversations = await api('/api/conversations');
+  conversations = await api(`/api/conversations?workspace=${activeWorkspace}`);
   const list = $('conversation-list'); list.replaceChildren();
   conversations.forEach(conversation => {
     const button = document.createElement('button'); button.className = `conversation-item ${activeConversation === conversation.id ? 'selected' : ''}`;
@@ -193,31 +201,36 @@ function renderMessage(message) {
   const body = document.createElement('div'); body.className = 'message-content';
   const label = document.createElement('div'); label.className = 'message-label'; label.textContent = message.role === 'assistant' ? 'AETHER' : 'YOU';
   const text = document.createElement('div'); text.textContent = message.content;
-  body.append(label, text); row.append(avatar, body); $('messages').append(row);
+  body.append(label, text);
+  if (message.id) { const remove = document.createElement('button'); remove.className = 'delete-message'; remove.type = 'button'; remove.textContent = 'Delete'; remove.addEventListener('click', async () => { if (!confirm('Delete this message?')) return; try { await api(`/api/messages/${message.id}`, { method: 'DELETE' }); row.remove(); } catch (error) { toast(error.message); } }); body.append(remove); }
+  row.append(avatar, body); (activeWorkspace === 'roleplay' ? $('rp-messages') : $('messages')).append(row);
 }
 
 async function sendMessage(event) {
-  event.preventDefault(); const input = $('message-input'); const message = input.value.trim(); if (!message) return;
+  event.preventDefault(); const input = activeWorkspace === 'roleplay' ? $('rp-message-input') : $('message-input'); const message = input.value.trim(); if (!message) return;
   try {
     if (!activeConversation) {
       const conversation = await api('/api/conversations', { method: 'POST', body: JSON.stringify({ title: message.slice(0, 54) }) });
       activeConversation = conversation.id;
     }
-    $('messages').querySelector('.welcome')?.remove();
+    const target = activeWorkspace === 'roleplay' ? $('rp-messages') : $('messages');
+    target.querySelector('.welcome')?.remove();
     renderMessage({ role: 'user', content: message }); input.value = '';
     const pending = document.createElement('div'); pending.className = 'message assistant'; pending.id = 'pending'; pending.innerHTML = '<div class="message-avatar">A</div><div class="message-content"><div class="message-label">AETHER</div><div class="muted">Thinking…</div></div>';
-    $('messages').append(pending); $('messages').scrollTop = $('messages').scrollHeight;
+    target.append(pending); target.scrollTop = target.scrollHeight;
     const result = await api('/api/chat', { method: 'POST', body: JSON.stringify({ conversation_id: activeConversation, message }) });
     $('pending').remove(); renderMessage({ role: 'assistant', content: result.answer });
-    await loadConversationsListOnly(); $('messages').scrollTop = $('messages').scrollHeight;
+    await loadConversationsListOnly(); target.scrollTop = target.scrollHeight;
   } catch (error) { $('pending')?.remove(); toast(error.message); }
 }
 
 function switchPanel(name) {
   activePanel = name;
-  ['chat', 'images', 'personality', 'memory'].forEach(panel => $(`${panel}-panel`).classList.toggle('hidden', panel !== name));
+  ['chat', 'roleplay', 'images', 'personality', 'roleplay-personality', 'memory', 'roleplay-memory'].forEach(panel => $(`${panel}-panel`).classList.toggle('hidden', panel !== name));
   document.querySelectorAll('.nav-button').forEach(button => button.classList.toggle('active', button.dataset.panel === name));
-  $('panel-title').textContent = name === 'chat' ? 'Conversation' : name === 'images' ? 'Image Studio' : name === 'personality' ? 'Personality Studio' : 'Memory';
+  $('panel-title').textContent = ({chat:'Conversation',roleplay:'Creative RP',images:'Image Studio',personality:'Personality Studio','roleplay-personality':'RP Personality',memory:'Memory','roleplay-memory':'RP Memory'})[name] || 'AETHER';
+  if (name === 'roleplay-personality') loadRoleplayPersonality();
+  if (name === 'roleplay-memory') loadRoleplayMemories();
   if (name === 'memory') loadMemories();
   document.querySelector('.sidebar').classList.remove('open');
 }
@@ -256,6 +269,30 @@ async function generateImage(event) {
     button.disabled = false;
     button.textContent = 'Generate image';
   }
+}
+
+async function clearCurrentMessages() {
+  if (!activeConversation || activeWorkspace !== 'roleplay' || !confirm('Clear all messages in this RP conversation? Saved RP memories and personality will remain.')) return;
+  try { await api(`/api/conversations/${activeConversation}/messages`, { method: 'DELETE' }); $('rp-messages').replaceChildren(createWelcome()); }
+  catch (error) { toast(error.message); }
+}
+
+async function loadRoleplayPersonality() {
+  try { const settings = await api('/api/roleplay/personality'); const form = $('rp-personality-form'); Object.entries(settings).forEach(([key,value]) => { if(form.elements[key]) form.elements[key].value=value; }); $('rp-creativity-value').textContent = Number(settings.creativity ?? .8).toFixed(2); }
+  catch(error) { $('rp-personality-status').textContent = error.message; }
+}
+async function saveRoleplayPersonality(event) {
+  event.preventDefault(); const values = Object.fromEntries(new FormData($('rp-personality-form')).entries()); values.creativity = Number(values.creativity);
+  try { await api('/api/roleplay/personality',{method:'PUT',body:JSON.stringify({settings:values})}); $('rp-personality-status').textContent='RP preferences saved.'; }
+  catch(error) { $('rp-personality-status').textContent=error.message; }
+}
+async function loadRoleplayMemories() {
+  try { const memories=await api('/api/roleplay/memories'); const list=$('rp-memory-list'); list.replaceChildren(); if(!memories.length){const p=document.createElement('p');p.className='muted';p.textContent='No RP memories saved yet.';list.append(p);return;} memories.forEach(memory=>{const item=document.createElement('article');item.className='memory-item';const content=document.createElement('div');const category=document.createElement('strong');category.textContent=memory.category;const p=document.createElement('p');p.textContent=memory.content;content.append(category,p);const del=document.createElement('button');del.textContent='Delete';del.addEventListener('click',async()=>{try{await api(`/api/roleplay/memories/${memory.id}`,{method:'DELETE'});await loadRoleplayMemories();}catch(error){toast(error.message);}});item.append(content,del);list.append(item);}); }
+  catch(error){toast(error.message);}
+}
+async function saveRoleplayMemory(event) {
+  event.preventDefault();const form=$('rp-memory-form');const data=Object.fromEntries(new FormData(form).entries());
+  try{await api('/api/roleplay/memories',{method:'POST',body:JSON.stringify({category:data.category||'general',content:data.content})});form.reset();await loadRoleplayMemories();toast('RP memory saved.');}catch(error){toast(error.message);}
 }
 
 async function loadPersonality() {
