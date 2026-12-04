@@ -262,7 +262,7 @@ async def generate_image(payload: ImageGenerateRequest, authorization: str | Non
         image_data = response.json()["data"][0]
         if image_data.get("b64_json"):
             image_result = {"data_url": f"data:image/png;base64,{image_data['b64_json']}"}
-        elif image_data.get("url", "").startswith("https://"):
+        elif isinstance(image_data.get("url"), str) and image_data["url"].startswith("https://"):
             image_result = {"url": image_data["url"]}
         else:
             raise ValueError("No supported image output")
@@ -298,7 +298,7 @@ async def save_personality(payload: PersonalityUpdate, authorization: str | None
         "formality": {"casual", "balanced", "formal"},
         "humor": {"none", "light", "playful"},
     }.items():
-        if settings[key] not in choices:
+        if not isinstance(settings[key], str) or settings[key] not in choices:
             raise HTTPException(status_code=422, detail=f"Invalid {key} setting.")
     if not isinstance(settings.get("custom_instructions"), str):
         raise HTTPException(status_code=422, detail="Custom instructions must be text.")
