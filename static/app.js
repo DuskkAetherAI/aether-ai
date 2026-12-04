@@ -135,7 +135,15 @@ function wireEvents() {
   $('message-input').addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); $('chat-form').requestSubmit(); }
   });
-  document.querySelectorAll('.nav-button').forEach(button => button.addEventListener('click', () => switchPanel(button.dataset.panel)));
+  document.querySelectorAll('.nav-button').forEach(button => button.addEventListener('click', () => {
+    const panel = button.dataset.panel;
+    if (panel === 'chat' || panel === 'roleplay') {
+      activeWorkspace = panel === 'roleplay' ? 'roleplay' : 'assistant';
+      activeConversation = null;
+      loadConversations().catch(error => toast(error.message));
+    }
+    switchPanel(panel);
+  }));
   document.querySelectorAll('.suggestions button').forEach(button => button.addEventListener('click', () => { $('message-input').value = button.dataset.prompt; $('message-input').focus(); }));
   $('image-form').addEventListener('submit', generateImage);
   $('personality-form').addEventListener('submit', savePersonality);
@@ -183,7 +191,7 @@ async function openConversation(id) {
   messages.forEach(renderMessage);
   target.scrollTop = target.scrollHeight;
   await loadConversationsListOnly();
-  switchPanel('chat');
+  switchPanel(activeWorkspace === 'roleplay' ? 'roleplay' : 'chat');
 }
 
 async function loadConversationsListOnly() {
