@@ -22,9 +22,31 @@ projects:
                 sync: false
               - key: LLM_MODEL
                 sync: false
+              - key: LLM_FALLBACK1_API_URL
+                sync: false
+              - key: LLM_FALLBACK1_API_KEY
+                sync: false
+              - key: LLM_FALLBACK1_MODEL
+                sync: false
+              - key: LLM_FALLBACK2_API_URL
+                sync: false
+              - key: LLM_FALLBACK2_API_KEY
+                sync: false
+              - key: LLM_FALLBACK2_MODEL
+                sync: false
               - key: IMAGE_API_URL
                 value: https://api.openai.com/v1
               - key: IMAGE_API_KEY
                 sync: false
               - key: IMAGE_MODEL
                 value: gpt-image-2
+              - key: CLOUDFLARE_ACCOUNT_ID
+                sync: false
+              - key: CLOUDFLARE_API_TOKEN
+                sync: false
+              - key: CLOUDFLARE_IMAGE_MODEL
+                value: "@cf/black-forest-labs/flux-1-schnell"
+              - key: AI_HORDE_API_KEY
+                sync: false
+              - key: AI_HORDE_MODEL
+                value: stable_diffusion
