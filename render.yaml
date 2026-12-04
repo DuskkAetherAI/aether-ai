@@ -17,7 +17,7 @@ projects:
               - key: SUPABASE_PUBLISHABLE_KEY
                 sync: false
               - key: GROQ_API_URL
-                sync: false
+                value: https://api.groq.com/openai/v1
               - key: GROQ_API_KEY
                 sync: false
               - key: GROQ_MODEL
@@ -35,7 +35,7 @@ projects:
               - key: LLM_FALLBACK1_MODEL
                 sync: false
               - key: LLM_FALLBACK2_API_URL
-                sync: false
+                value: https://openrouter.ai/api/v1
               - key: LLM_FALLBACK2_API_KEY
                 sync: false
               - key: LLM_FALLBACK2_MODEL
@@ -55,4 +55,4 @@ projects:
               - key: AI_HORDE_API_KEY
                 sync: false
               - key: AI_HORDE_MODEL
-                value: stable_diffusion
+                value: ""
