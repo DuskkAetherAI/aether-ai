@@ -72,7 +72,7 @@ async def supabase_request(method: str, path: str, token: str, *, json: Any = No
 
 async def authenticated_user(authorization: str | None) -> tuple[str, str]:
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(status_code=401, detail="Open AETHER to start a guest session.")
+        raise HTTPException(status_code=401, detail="Please sign in to access AETHER.")
     token = authorization.split(" ", 1)[1].strip()
     if not token or not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
         raise HTTPException(status_code=401, detail="Invalid or unavailable session.")
