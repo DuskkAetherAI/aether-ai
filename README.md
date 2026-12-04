@@ -52,6 +52,10 @@ Open http://127.0.0.1:8000.
 
 The Supabase schema is created separately in the connected project. The SQL enables RLS and owner-scoped policies for every app table.
 
+## Response behavior
+
+AETHER's system prompt is designed to avoid unnecessary refusals, generic disclaimers, and unrequested moralizing. It asks the selected model to interpret requests in context, answer allowed portions fully, and explain specific limitations briefly when a request cannot be fulfilled. Actual behavior still depends on the selected model, provider policies, applicable law, and higher-priority safety requirements. This configuration cannot remove provider-enforced restrictions.
+
 ## Current limitations
 
 - No LLM or image provider credentials have been configured yet; the Image Studio returns a clear setup message until its provider key is added. Image generation is usage-billed by the provider and should be configured/managed by an authorized account owner.
